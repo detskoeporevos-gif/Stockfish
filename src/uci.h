@@ -27,6 +27,7 @@
 #include "types.h"
 
 class Position;
+struct EngineSettings;
 
 namespace UCI {
 
@@ -57,6 +58,9 @@ public:
   operator double() const;
   operator std::string() const;
   bool operator==(const char*) const;
+  bool is_valid(const std::string&) const;
+  bool is_button() const { return type == "button"; }
+  const std::string& current_value() const { return currentValue; }
 
 private:
   friend std::ostream& operator<<(std::ostream&, const OptionsMap&);
@@ -68,6 +72,7 @@ private:
 };
 
 void init(OptionsMap&);
+EngineSettings current_settings();
 void loop(int argc, char* argv[]);
 std::string value(Value v);
 std::string square(Square s);

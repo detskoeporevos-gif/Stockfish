@@ -10,10 +10,10 @@ import time
 
 
 class Engine:
-    def __init__(self, executable):
+    def __init__(self, executable, cwd=None):
         self.process = subprocess.Popen(
             [executable], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True, bufsize=1,
+            stderr=subprocess.STDOUT, text=True, encoding="utf-8", bufsize=1, cwd=cwd,
         )
         self.lines = queue.Queue()
         self.reader = threading.Thread(target=self._read, daemon=True)

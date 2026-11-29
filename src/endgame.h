@@ -59,7 +59,8 @@ enum EndgameCode {
   KBPKN,   // KBP vs KN
   KNPK,    // KNP vs K
   KNPKB,   // KNP vs KB
-  KPKP     // KP vs KP
+  KPKP,    // KP vs KP
+  ENDGAME_CODE_NB
 };
 
 
@@ -75,18 +76,19 @@ eg_type = typename std::conditional<(E < SCALING_FUNCTIONS), Value, ScaleFactor>
 template<typename T>
 struct EndgameBase {
 
-  explicit EndgameBase(Color c) : strongSide(c), weakSide(~c) {}
+  explicit EndgameBase(Color c, EndgameCode e) : strongSide(c), weakSide(~c), code(e) {}
   virtual ~EndgameBase() = default;
   virtual T operator()(const Position&) const = 0;
 
   const Color strongSide, weakSide;
+  const EndgameCode code;
 };
 
 
 template<EndgameCode E, typename T = eg_type<E>>
 struct Endgame : public EndgameBase<T> {
 
-  explicit Endgame(Color c) : EndgameBase<T>(c) {}
+  explicit Endgame(Color c) : EndgameBase<T>(c, E) {}
   T operator()(const Position&) const override;
 };
 

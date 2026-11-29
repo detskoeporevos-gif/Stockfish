@@ -26,22 +26,24 @@
 namespace Search {
 
 // Use the position's absolute game ply, including moves made inside search.
-inline bool material_pruning_enabled(const Position& pos) {
-  return pos.game_ply() >= TACTICAL_OPENING_PLIES;
+inline bool material_pruning_enabled(const Position& pos, int openingPlies = TACTICAL_OPENING_PLIES) {
+  return pos.game_ply() >= openingPlies;
 }
 
 // SEE tests the exchange on the destination square, not every kind of sacrifice.
 // It treats special moves as neutral, so protect them conservatively as well.
-inline bool preserve_tactical_move(const Position& pos, Move move) {
-  return !material_pruning_enabled(pos)
+inline bool preserve_tactical_move(const Position& pos, Move move,
+                                   int openingPlies = TACTICAL_OPENING_PLIES) {
+  return !material_pruning_enabled(pos, openingPlies)
       && (type_of(move) != NORMAL || !pos.see_ge(move, VALUE_ZERO));
 }
 
 // A quiet move can uncover an enemy slider's attack on a different piece;
 // destination-square SEE does not detect that. This is a conservative signal,
 // not proof that the move is a sound sacrifice or that the attacker is legal.
-inline bool exposes_valuable_piece(const Position& pos, Move move) {
-  if (material_pruning_enabled(pos) || type_of(move) != NORMAL || pos.capture(move))
+inline bool exposes_valuable_piece(const Position& pos, Move move,
+                                   int openingPlies = TACTICAL_OPENING_PLIES) {
+  if (material_pruning_enabled(pos, openingPlies) || type_of(move) != NORMAL || pos.capture(move))
       return false;
 
   Color us = pos.side_to_move();
@@ -70,13 +72,26 @@ inline bool exposes_valuable_piece(const Position& pos, Move move) {
   return false;
 }
 
+// Protected opening moves keep 0 to 50 percent of a positive reduction; a
+// negative reduction is already clamped to full depth by the search.
+inline int tactical_lmr_reduction(int reduction, int percent) {
+  return reduction > 0 ? reduction * percent / 100 : 0;
+}
+
+// A missing previous move uses a sentinel rather than learned history. It is
+// always below the pruning threshold, even when that threshold is tuned; the
+// sentinel's numerical value remains fixed for move ordering and LMR.
+inline bool countermove_history_below(int history, int threshold, bool hasPreviousMove) {
+  return !hasPreviousMove || history < threshold;
+}
+
 // An optional extra LMR ply for late, non-checking moves. This never replaces
-// the opening's protected-move rule and is disabled at and after game ply 44.
+// the opening's protected-move rule and ends at the configured boundary.
 inline int super_depth_reduction(bool enabled, bool materialPruning, bool rootNode,
                                  bool inCheck, bool givesCheck, int moveCount,
-                                 bool preserveTacticalMove) {
+                                 bool preserveTacticalMove, int minimumMove = 3, int extra = 1) {
   return enabled && !materialPruning && !rootNode && !inCheck && !givesCheck
-      && moveCount >= 3 && !preserveTacticalMove ? 1 : 0;
+      && moveCount >= minimumMove && !preserveTacticalMove ? extra : 0;
 }
 
 } // namespace Search

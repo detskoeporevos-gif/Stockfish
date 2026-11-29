@@ -67,12 +67,12 @@ namespace {
 
   // Search results depend on absolute opening ply and on the root player.
   // Keep their TT entries separate even for the same board position.
-  Key EarlyGamePlyKeys[TACTICAL_OPENING_PLIES];
+  Key EarlyGamePlyKeys[MAX_TACTICAL_OPENING_PLIES];
   Key BlackRootKey;
 
-  Key search_context_key(Key key, int gamePly, Color rootSide) {
-    assert(gamePly >= 0);
-    if (gamePly < TACTICAL_OPENING_PLIES)
+  Key search_context_key(Key key, int gamePly, Color rootSide, int openingPlies) {
+    assert(gamePly >= 0 && openingPlies >= 0 && openingPlies <= MAX_TACTICAL_OPENING_PLIES);
+    if (gamePly < openingPlies)
         key ^= EarlyGamePlyKeys[gamePly];
     if (rootSide == BLACK)
         key ^= BlackRootKey;
@@ -81,13 +81,7 @@ namespace {
 
   Key tt_key_after(const Position& pos, Move move) {
     return search_context_key(pos.key_after(move), pos.game_ply() + 1,
-                              pos.this_thread()->rootSide);
-  }
-
-  // Razor and futility margins
-  constexpr int RazorMargin = 531;
-  Value futility_margin(Depth d, bool improving) {
-    return Value(217 * (d - improving));
+                              pos.this_thread()->rootSide, pos.this_thread()->settings.openingPlies);
   }
 
   // Reductions lookup table, initialized at startup
@@ -98,13 +92,16 @@ namespace {
     return (r + 511) / 1024 + (!i && r > 1007);
   }
 
-  constexpr int futility_move_count(bool improving, Depth depth) {
-    return (5 + depth * depth) * (1 + improving) / 2 - 1;
+  int futility_move_count(bool improving, Depth depth, int base) {
+    return (base + depth * depth) * (1 + improving) / 2 - 1;
   }
 
   // History and stats update bonus, based on depth
-  int stat_bonus(Depth d) {
-    return d > 15 ? -8 : 19 * d * d + 155 * d - 132;
+  int stat_bonus(Depth d, const EngineSettings& settings) {
+    int value = d > settings.historyMaxDepth ? settings.historyDeep
+              : settings.historyQuadratic * d * d + settings.historyLinear * d - settings.historyOffset;
+    // All history tables have a finite update range; allow a later 25% bonus.
+    return clamp(value, -8000, 8000);
   }
 
   // Add a small random component to draw evaluations to avoid 3fold-blindness
@@ -210,7 +207,8 @@ namespace {
 
 
 Key Search::tt_key(const Position& pos) {
-  return search_context_key(pos.key(), pos.game_ply(), pos.this_thread()->rootSide);
+  return search_context_key(pos.key(), pos.game_ply(), pos.this_thread()->rootSide,
+                            pos.this_thread()->settings.openingPlies);
 }
 
 
@@ -219,9 +217,13 @@ Key Search::tt_key(const Position& pos) {
 void Search::init() {
 
   PRNG rng(0x9E3779B97F4A7C15ULL);
-  for (Key& key : EarlyGamePlyKeys)
-      key = rng.rand<Key>();
+  // Keep all original random keys, including BlackRootKey, unchanged for the
+  // default policy. The additional keys cover longer configurable openings.
+  for (int i = 0; i < TACTICAL_OPENING_PLIES; ++i)
+      EarlyGamePlyKeys[i] = rng.rand<Key>();
   BlackRootKey = rng.rand<Key>();
+  for (int i = TACTICAL_OPENING_PLIES; i < MAX_TACTICAL_OPENING_PLIES; ++i)
+      EarlyGamePlyKeys[i] = rng.rand<Key>();
 
   for (int i = 1; i < MAX_MOVES; ++i)
       Reductions[i] = int((24.8 + std::log(Threads.size()) / 2) * std::log(i));
@@ -459,19 +461,24 @@ void Thread::search() {
           // Reset UCI info selDepth for each depth and each PV line
           selDepth = 0;
 
-          // Reset aspiration window starting size
-          if (rootDepth >= 4)
+          // Each PV starts either with its aspiration window or the full window.
+          if (settings.useAspiration && rootDepth >= settings.aspirationDepth)
           {
               Value previousScore = rootMoves[pvIdx].previousScore;
-              delta = Value(21 + abs(previousScore) / 256);
-              alpha = std::max(previousScore - delta,-VALUE_INFINITE);
-              beta  = std::min(previousScore + delta, VALUE_INFINITE);
+              delta = Value(settings.aspirationBase + abs(previousScore) / settings.aspirationDivisor);
+              alpha = std::max(previousScore - delta, -VALUE_INFINITE);
+              beta = std::min(previousScore + delta, VALUE_INFINITE);
+          }
+          else
+              alpha = -VALUE_INFINITE, beta = VALUE_INFINITE;
 
-              // Adjust contempt based on root move's previousScore (dynamic contempt)
-              int dct = ct + (102 - ct / 2) * previousScore / (abs(previousScore) + 157);
-
-              contempt = (us == WHITE ?  make_score(dct, dct / 2)
-                                      : -make_score(dct, dct / 2));
+          // Dynamic contempt is independent of the aspiration switch.
+          if (settings.useDynamicContempt && rootDepth >= 4)
+          {
+              Value previousScore = rootMoves[pvIdx].previousScore;
+              int dct = ct + (settings.dynamicContemptBase - ct / 2) * previousScore
+                           / (abs(previousScore) + settings.dynamicContemptDivisor);
+              contempt = (us == WHITE ? make_score(dct, dct / 2) : -make_score(dct, dct / 2));
           }
 
           // Start with a small aspiration window and, in the case of a fail
@@ -527,7 +534,7 @@ void Thread::search() {
                   break;
               }
 
-              delta += delta / 4 + 5;
+              delta += delta / settings.aspirationGrowthDivisor + settings.aspirationGrowthBase;
 
               assert(alpha >= -VALUE_INFINITE && beta <= VALUE_INFINITE);
           }
@@ -566,13 +573,17 @@ void Thread::search() {
           && !Threads.stop
           && !mainThread->stopOnPonderhit)
       {
-          double fallingEval = (332 +  6 * (mainThread->previousScore - bestValue)
-                                    +  6 * (mainThread->iterValue[iterIdx]  - bestValue)) / 704.0;
+          double fallingEval = (settings.timeFallingBase
+                              + settings.timeFallingFactor * (mainThread->previousScore - bestValue)
+                              + settings.timeFallingFactor * (mainThread->iterValue[iterIdx] - bestValue))
+                              / double(settings.timeFallingDivisor);
           fallingEval = clamp(fallingEval, 0.5, 1.5);
 
           // If the bestMove is stable over several iterations, reduce time accordingly
-          timeReduction = lastBestMoveDepth + 9 < completedDepth ? 1.94 : 0.91;
-          double reduction = (1.41 + mainThread->previousTimeReduction) / (2.27 * timeReduction);
+          timeReduction = lastBestMoveDepth + settings.timeStableDepth < completedDepth
+                        ? settings.timeStableRatio / 100.0 : settings.timeUnstableRatio / 100.0;
+          double reduction = (settings.timePreviousRatio / 100.0 + mainThread->previousTimeReduction)
+                           / (settings.timeReductionDivisor / 100.0 * timeReduction);
 
           // Use part of the gained time from a previous stable move for the current move
           for (Thread* th : Threads)
@@ -595,7 +606,7 @@ void Thread::search() {
           }
           else if (   Threads.increaseDepth
                    && !mainThread->ponder
-                   && Time.elapsed() > Time.optimum() * fallingEval * reduction * bestMoveInstability * 0.6)
+                   && Time.elapsed() > Time.optimum() * fallingEval * reduction * bestMoveInstability * settings.timeDepthFraction / 100.0)
                    Threads.increaseDepth = false;
           else
                    Threads.increaseDepth = true;
@@ -626,7 +637,14 @@ namespace {
 
     constexpr bool PvNode = NT == PV;
     const bool rootNode = PvNode && ss->ply == 0;
-    const bool useMaterialPruning = material_pruning_enabled(pos);
+    const EngineSettings& settings = pos.this_thread()->settings;
+    const bool useMaterialPruning = material_pruning_enabled(pos, settings.openingPlies);
+    const bool useFutility = settings.useFutility && (useMaterialPruning || settings.openingFutility);
+    const bool useProbCut = settings.useProbCut && (useMaterialPruning || settings.openingProbCut);
+    const bool useSeePruning = settings.useSeePruning && (useMaterialPruning || settings.openingSee);
+    const bool movePolicy = useMaterialPruning || settings.openingMovePruning;
+    const bool useMovePruning = settings.useMoveCountPruning && movePolicy;
+    const bool useCounterPruning = settings.useCounterPruning && movePolicy;
 
     // Check if we have an upcoming move which draws by repetition, or
     // if the opponent had an alternative move earlier to this position.
@@ -731,7 +749,8 @@ namespace {
                                 + ttHitAverageResolution * ttHit;
 
     // At non-PV nodes we check for an early TT cutoff
-    if (  !PvNode
+    if (  settings.useTtCutoffs
+        && !PvNode
         && ttHit
         && tte->depth() >= depth
         && ttValue != VALUE_NONE // Possible in case of TT access race
@@ -744,16 +763,16 @@ namespace {
             if (ttValue >= beta)
             {
                 if (!pos.capture_or_promotion(ttMove))
-                    update_quiet_stats(pos, ss, ttMove, stat_bonus(depth));
+                    update_quiet_stats(pos, ss, ttMove, stat_bonus(depth, settings));
 
                 // Extra penalty for early quiet moves of the previous ply
                 if ((ss-1)->moveCount <= 2 && !priorCapture)
-                    update_continuation_histories(ss-1, pos.piece_on(prevSq), prevSq, -stat_bonus(depth + 1));
+                    update_continuation_histories(ss-1, pos.piece_on(prevSq), prevSq, -stat_bonus(depth + 1, settings));
             }
             // Penalty for a quiet ttMove that fails low
             else if (!pos.capture_or_promotion(ttMove))
             {
-                int penalty = -stat_bonus(depth);
+                int penalty = -stat_bonus(depth, settings);
                 thisThread->mainHistory[us][from_to(ttMove)] << penalty;
                 update_continuation_histories(ss, pos.moved_piece(ttMove), to_sq(ttMove), penalty);
             }
@@ -832,7 +851,8 @@ namespace {
             eval = value_draw(thisThread);
 
         // Can ttValue be used as a better position evaluation?
-        if (    ttValue != VALUE_NONE
+        if (    settings.useTtCutoffs
+            && ttValue != VALUE_NONE
             && (tte->bound() & (ttValue > eval ? BOUND_LOWER : BOUND_UPPER)))
             eval = ttValue;
     }
@@ -840,40 +860,43 @@ namespace {
     {
         if ((ss-1)->currentMove != MOVE_NULL)
         {
-            int bonus = -(ss-1)->statScore / 512;
+            int bonus = -(ss-1)->statScore / settings.staticHistoryDivisor;
 
             ss->staticEval = eval = evaluate(pos) + bonus;
         }
         else
-            ss->staticEval = eval = -(ss-1)->staticEval + 2 * Eval::tempo(pos.game_ply());
+            ss->staticEval = eval = -(ss-1)->staticEval + 2 * Eval::tempo(pos.game_ply(), settings);
 
         tte->save(posKey, VALUE_NONE, ttPv, BOUND_NONE, DEPTH_NONE, MOVE_NONE, eval);
     }
 
     // Step 7. Razoring (~1 Elo)
-    if (   !rootNode // The required rootNode PV handling is not available in qsearch
-        &&  depth < 2
-        &&  eval <= alpha - RazorMargin)
+    if (    settings.useRazoring
+        && !rootNode // The required rootNode PV handling is not available in qsearch
+        &&  depth < settings.razorDepth
+        &&  eval <= alpha - settings.razorMargin)
         return qsearch<NT>(pos, ss, alpha, beta);
 
     improving =  (ss-2)->staticEval == VALUE_NONE ? (ss->staticEval >= (ss-4)->staticEval
               || (ss-4)->staticEval == VALUE_NONE) : ss->staticEval >= (ss-2)->staticEval;
 
     // Step 8. Futility pruning: child node (~50 Elo)
-    if (    useMaterialPruning
+    if (    useFutility
         && !PvNode
-        &&  depth < 6
-        &&  eval - futility_margin(depth, improving) >= beta
+        &&  depth < settings.futilityDepth
+        &&  eval - Value(settings.futilityMargin * (depth - improving)) >= beta
         &&  eval < VALUE_KNOWN_WIN) // Do not return unproven wins
         return eval;
 
     // Step 9. Null move search with verification search (~40 Elo)
-    if (   !PvNode
+    if (    settings.useNullMove
+        && !PvNode
         && (ss-1)->currentMove != MOVE_NULL
-        && (ss-1)->statScore < 23397
+        && (ss-1)->statScore < settings.nullHistoryLimit
         &&  eval >= beta
         &&  eval >= ss->staticEval
-        &&  ss->staticEval >= beta - 32 * depth + 292 - improving * 30
+        &&  ss->staticEval >= beta - settings.nullMarginDepth * depth + settings.nullMarginBase
+                                - improving * settings.nullMarginImproving
         && !excludedMove
         &&  pos.non_pawn_material(us)
         && (ss->ply >= thisThread->nmpMinPly || us != thisThread->nmpColor))
@@ -881,7 +904,10 @@ namespace {
         assert(eval - beta >= 0);
 
         // Null move dynamic reduction based on depth and value
-        Depth R = (854 + 68 * depth) / 258 + std::min(int(eval - beta) / 192, 3);
+        Depth R = std::max(1, (settings.nullReductionBase + settings.nullReductionDepth * depth)
+                              / settings.nullReductionDivisor
+                              + std::min(int(eval - beta) / settings.nullEvalDivisor, settings.nullEvalCap)
+                              + settings.nullReductionOffset);
 
         ss->currentMove = MOVE_NULL;
         ss->continuationHistory = &thisThread->continuationHistory[0][0][NO_PIECE][0];
@@ -898,7 +924,12 @@ namespace {
             if (nullValue >= VALUE_MATE_IN_MAX_PLY)
                 nullValue = beta;
 
-            if (thisThread->nmpMinPly || (abs(beta) < VALUE_KNOWN_WIN && depth < 13))
+            // There is no positive depth left to verify when the configurable
+            // null reduction consumes the node. Avoid a same-stack qsearch in
+            // that case, regardless of which options changed the reduction.
+            if (thisThread->nmpMinPly
+                || depth <= R
+                || (abs(beta) < VALUE_KNOWN_WIN && depth < settings.nullVerifyDepth))
                 return nullValue;
 
             assert(!thisThread->nmpMinPly); // Recursive verification is not allowed
@@ -920,21 +951,23 @@ namespace {
     // Step 10. ProbCut (~10 Elo)
     // If we have a good enough capture and a reduced search returns a value
     // much above beta, we can (almost) safely prune the previous move.
-    if (    useMaterialPruning
+    if (    useProbCut
         && !PvNode
-        &&  depth >= 5
+        &&  depth >= settings.probcutDepth
+        &&  depth > settings.probcutReduction
         &&  abs(beta) < VALUE_MATE_IN_MAX_PLY)
     {
-        Value raisedBeta = std::min(beta + 189 - 45 * improving, VALUE_INFINITE);
+        Value raisedBeta = clamp(beta + settings.probcutMargin - settings.probcutImproving * improving,
+                                 beta + 1, VALUE_INFINITE);
         MovePicker mp(pos, ttMove, raisedBeta - ss->staticEval, &thisThread->captureHistory);
         int probCutCount = 0;
 
         while (  (move = mp.next_move()) != MOVE_NONE
-               && probCutCount < 2 + 2 * cutNode)
+               && probCutCount < settings.probcutMoves + settings.probcutCutMoves * cutNode)
             if (move != excludedMove && pos.legal(move))
             {
                 assert(pos.capture_or_promotion(move));
-                assert(depth >= 5);
+                assert(depth > settings.probcutReduction);
 
                 captureOrPromotion = true;
                 probCutCount++;
@@ -952,7 +985,7 @@ namespace {
 
                 // If the qsearch held, perform the regular search
                 if (value >= raisedBeta)
-                    value = -search<NonPV>(pos, ss+1, -raisedBeta, -raisedBeta+1, depth - 4, !cutNode);
+                    value = -search<NonPV>(pos, ss+1, -raisedBeta, -raisedBeta+1, depth - settings.probcutReduction, !cutNode);
 
                 pos.undo_move(move);
 
@@ -962,9 +995,9 @@ namespace {
     }
 
     // Step 11. Internal iterative deepening (~1 Elo)
-    if (depth >= 7 && !ttMove)
+    if (settings.useIID && depth >= settings.iidDepth && depth >= settings.iidReduction && !ttMove)
     {
-        search<NT>(pos, ss, alpha, beta, depth - 7, cutNode);
+        search<NT>(pos, ss, alpha, beta, depth - settings.iidReduction, cutNode);
 
         tte = TT.probe(posKey, ttHit);
         ttValue = ttHit ? value_from_tt(tte->value(), ss->ply, pos.rule50_count()) : VALUE_NONE;
@@ -1026,43 +1059,48 @@ moves_loop: // When in check, search starts from here
       // Calculate new depth for this move
       newDepth = depth - 1;
 
-      // Step 13. Pruning at shallow depth (~200 Elo). In the opening, also
-      // keep history and move-count pruning from discarding quiet sacrifices.
-      if (    useMaterialPruning
+      // Step 13. Pruning at shallow depth (~200 Elo). These switches are
+      // independent inside the tactical opening and all enabled afterwards.
+      if (   (useMovePruning || useCounterPruning || useFutility || useSeePruning)
           && !rootNode
           && pos.non_pawn_material(us)
           && bestValue > VALUE_MATED_IN_MAX_PLY)
       {
           // Skip quiet moves if movecount exceeds our FutilityMoveCount threshold
-          moveCountPruning = moveCount >= futility_move_count(improving, depth);
+          moveCountPruning = useMovePruning && moveCount >= futility_move_count(improving, depth, settings.moveCountBase);
 
           if (   !captureOrPromotion
               && !givesCheck)
           {
               // Reduced depth of the next LMR search
-              int lmrDepth = std::max(newDepth - reduction(improving, depth, moveCount), 0);
+              int lmrDepth = std::max(newDepth - (settings.useLMR
+                                    ? reduction(improving, depth, moveCount) * settings.lmrPercent / 100 : 0), 0);
 
               // Countermoves based pruning (~20 Elo)
-              if (   lmrDepth < 4 + ((ss-1)->statScore > 0 || (ss-1)->moveCount == 1)
-                  && (*contHist[0])[movedPiece][to_sq(move)] < CounterMovePruneThreshold
-                  && (*contHist[1])[movedPiece][to_sq(move)] < CounterMovePruneThreshold)
+              if (   useCounterPruning
+                  && lmrDepth < settings.counterPruneDepth + ((ss-1)->statScore > 0 || (ss-1)->moveCount == 1)
+                  && countermove_history_below((*contHist[0])[movedPiece][to_sq(move)],
+                                               settings.counterPruneThreshold, is_ok((ss-1)->currentMove))
+                  && countermove_history_below((*contHist[1])[movedPiece][to_sq(move)],
+                                               settings.counterPruneThreshold, is_ok((ss-2)->currentMove)))
                   continue;
 
               // Futility pruning: parent node (~5 Elo)
-              if (   lmrDepth < 6
+              if (   useFutility
+                  && lmrDepth < settings.parentFutilityDepth
                   && !inCheck
-                  && ss->staticEval + 235 + 172 * lmrDepth <= alpha
+                  && ss->staticEval + settings.parentFutilityBase + settings.parentFutilitySlope * lmrDepth <= alpha
                   &&  thisThread->mainHistory[us][from_to(move)]
                     + (*contHist[0])[movedPiece][to_sq(move)]
                     + (*contHist[1])[movedPiece][to_sq(move)]
-                    + (*contHist[3])[movedPiece][to_sq(move)] < 25000)
+                    + (*contHist[3])[movedPiece][to_sq(move)] < settings.parentFutilityHistory)
                   continue;
 
               // Prune moves with negative SEE (~20 Elo)
-              if (!pos.see_ge(move, Value(-(32 - std::min(lmrDepth, 18)) * lmrDepth * lmrDepth)))
+              if (useSeePruning && !pos.see_ge(move, Value(-(settings.quietSeeBase - std::min(lmrDepth, settings.quietSeeCap)) * lmrDepth * lmrDepth)))
                   continue;
           }
-          else if (!pos.see_ge(move, Value(-194) * depth)) // (~25 Elo)
+          else if (useSeePruning && !pos.see_ge(move, Value(-settings.captureSeeMargin) * depth)) // (~25 Elo)
                   continue;
       }
 
@@ -1073,7 +1111,8 @@ moves_loop: // When in check, search starts from here
       // then that move is singular and should be extended. To verify this we do
       // a reduced search on all the other moves but the ttMove and if the
       // result is lower than ttValue minus a margin then we will extend the ttMove.
-      if (    depth >= 6
+      if (    settings.useSingular
+          &&  depth >= settings.singularDepth
           &&  move == ttMove
           && !rootNode
           && !excludedMove // Avoid recursive singular search
@@ -1083,7 +1122,7 @@ moves_loop: // When in check, search starts from here
           &&  tte->depth() >= depth - 3
           &&  pos.legal(move))
       {
-          Value singularBeta = ttValue - 2 * depth;
+          Value singularBeta = ttValue - settings.singularMargin * depth;
           Depth halfDepth = depth / 2;
           ss->excludedMove = move;
           value = search<NonPV>(pos, ss, singularBeta - 1, singularBeta, halfDepth, cutNode);
@@ -1100,28 +1139,31 @@ moves_loop: // When in check, search starts from here
           // search without the ttMove. So we assume this expected Cut-node is not singular,
           // that multiple moves fail high, and we can prune the whole subtree by returning
           // a soft bound.
-          else if (singularBeta >= beta)
+          else if (settings.useMultiCut && singularBeta >= beta)
               return singularBeta;
       }
 
       // Check extension (~2 Elo)
-      else if (    givesCheck
+      else if (    settings.useCheckExtension
+               &&  givesCheck
                && (pos.is_discovery_check_on_king(~us, move) || pos.see_ge(move)))
           extension = 1;
 
       // Passed pawn extension
-      else if (   move == ss->killers[0]
+      else if (   settings.usePassedExtension
+               && move == ss->killers[0]
                && pos.advanced_pawn_push(move)
                && pos.pawn_passed(us, to_sq(move)))
           extension = 1;
 
       // Last captures extension
-      else if (   PieceValue[EG][pos.captured_piece()] > PawnValueEg
+      else if (   settings.useCaptureExtension
+               && PieceValue[EG][pos.captured_piece()] > PawnValueEg
                && pos.non_pawn_material() <= 2 * RookValueMg)
           extension = 1;
 
       // Castling extension
-      if (type_of(move) == CASTLING)
+      if (settings.useCastleExtension && type_of(move) == CASTLING)
           extension = 1;
 
       // Add extension to new depth
@@ -1147,69 +1189,70 @@ moves_loop: // When in check, search starts from here
       // These tests must run before making the move, while its source square
       // still contains the moving piece. SuperDepth also conservatively protects
       // quiet moves that uncover attacks on another valuable piece.
-      const bool preserveTacticalMove = depth >= 3
+      const bool preserveTacticalMove = settings.useLMR && depth >= settings.lmrMinDepth
                                     && moveCount > 1 + rootNode + (rootNode && bestValue < alpha)
-                                    && (preserve_tactical_move(pos, move)
-                                        || (thisThread->superDepth && exposes_valuable_piece(pos, move)));
+                                    && (preserve_tactical_move(pos, move, settings.openingPlies)
+                                        || (settings.superDepth && exposes_valuable_piece(pos, move, settings.openingPlies)));
 
       // Step 15. Make the move
       pos.do_move(move, st, givesCheck);
 
       // Step 16. Reduced depth search (LMR, ~200 Elo). If the move fails high it will be
       // re-searched at full depth.
-      if (    depth >= 3
+      if (    settings.useLMR
+          &&  depth >= settings.lmrMinDepth
           &&  moveCount > 1 + rootNode + (rootNode && bestValue < alpha)
           && (!rootNode || thisThread->best_move_count(move) == 0)
           && (  !captureOrPromotion
               || moveCountPruning
               || ss->staticEval + PieceValue[EG][pos.captured_piece()] <= alpha
               || cutNode
-              || thisThread->ttHitAverage < 375 * ttHitAverageResolution * ttHitAverageWindow / 1024))
+              || thisThread->ttHitAverage < settings.lmrTtLow * ttHitAverageResolution * ttHitAverageWindow / 1024))
       {
           Depth r = reduction(improving, depth, moveCount);
 
           // Decrease reduction if the ttHit running average is large
-          if (thisThread->ttHitAverage > 500 * ttHitAverageResolution * ttHitAverageWindow / 1024)
+          if (thisThread->ttHitAverage > settings.lmrTtHigh * ttHitAverageResolution * ttHitAverageWindow / 1024)
               r--;
 
           // Reduction if other threads are searching this position.
           if (th.marked())
-              r++;
+              r += settings.lmrOtherThread;
 
           // Decrease reduction if position is or has been on the PV (~10 Elo)
           if (ttPv)
-              r -= 2;
+              r -= settings.lmrPv;
 
           // Decrease reduction if opponent's move count is high (~5 Elo)
-          if ((ss-1)->moveCount > 14)
+          if ((ss-1)->moveCount > settings.lmrPreviousMoves)
               r--;
 
           // Decrease reduction if ttMove has been singularly extended (~3 Elo)
           if (singularLMR)
-              r -= 2;
+              r -= settings.lmrSingular;
 
           if (!captureOrPromotion)
           {
               // Increase reduction if ttMove is a capture (~5 Elo)
               if (ttCapture)
-                  r++;
+                  r += settings.lmrTtCapture;
 
               // Increase reduction for cut nodes (~10 Elo)
               if (cutNode)
-                  r += 2;
+                  r += settings.lmrCutNode;
 
               // Decrease reduction for moves that escape a capture. Filter out
               // castling moves, because they are coded as "king captures rook" and
               // hence break make_move(). (~2 Elo)
               else if (    type_of(move) == NORMAL
                        && !pos.see_ge(reverse_move(move)))
-                  r -= 2;
+                  r -= settings.lmrEscape;
 
               ss->statScore =  thisThread->mainHistory[us][from_to(move)]
                              + (*contHist[0])[movedPiece][to_sq(move)]
                              + (*contHist[1])[movedPiece][to_sq(move)]
                              + (*contHist[3])[movedPiece][to_sq(move)]
-                             - 4926;
+                             - settings.lmrHistoryOffset;
 
               // Reset statScore to zero if negative and most stats shows >= 0
               if (    ss->statScore < 0
@@ -1219,28 +1262,30 @@ moves_loop: // When in check, search starts from here
                   ss->statScore = 0;
 
               // Decrease/increase reduction by comparing opponent's stat score (~10 Elo)
-              if (ss->statScore >= -102 && (ss-1)->statScore < -114)
+              if (ss->statScore >= settings.lmrCurrentGood && (ss-1)->statScore < settings.lmrPreviousBad)
                   r--;
 
-              else if ((ss-1)->statScore >= -116 && ss->statScore < -154)
+              else if ((ss-1)->statScore >= settings.lmrPreviousGood && ss->statScore < settings.lmrCurrentBad)
                   r++;
 
               // Decrease/increase reduction for moves with a good/bad history (~30 Elo)
-              r -= ss->statScore / 16384;
+              r -= ss->statScore / settings.lmrHistoryDivisor;
           }
 
           // Increase reduction for captures/promotions if late move and at low depth
-          else if (depth < 8 && moveCount > 2)
+          else if (depth < settings.lmrCaptureDepth && moveCount > settings.lmrCaptureMoves)
               r++;
+
+          r = r * settings.lmrPercent / 100;
 
           // Experimental deeper iterations through a more selective LMR search.
           // The existing fail-high re-search still runs at full depth.
-          r += super_depth_reduction(thisThread->superDepth, useMaterialPruning,
+          r += super_depth_reduction(settings.superDepth, useMaterialPruning,
                                      rootNode, inCheck, givesCheck, moveCount,
-                                     preserveTacticalMove);
+                                     preserveTacticalMove, settings.superDepthMoves, settings.superDepthExtra);
 
           if (preserveTacticalMove)
-              r = 0;
+              r = tactical_lmr_reduction(r, settings.tacticalLmrPercent);
 
           Depth d = clamp(newDepth - r, 1, newDepth);
 
@@ -1258,8 +1303,8 @@ moves_loop: // When in check, search starts from here
 
           if (didLMR && !captureOrPromotion)
           {
-              int bonus = value > alpha ?  stat_bonus(newDepth)
-                                        : -stat_bonus(newDepth);
+              int bonus = value > alpha ?  stat_bonus(newDepth, settings)
+                                        : -stat_bonus(newDepth, settings);
 
               if (move == ss->killers[0])
                   bonus += bonus / 4;
@@ -1379,7 +1424,7 @@ moves_loop: // When in check, search starts from here
     // Bonus for prior countermove that caused the fail low
     else if (   (depth >= 3 || PvNode)
              && !priorCapture)
-        update_continuation_histories(ss-1, pos.piece_on(prevSq), prevSq, stat_bonus(depth));
+        update_continuation_histories(ss-1, pos.piece_on(prevSq), prevSq, stat_bonus(depth, settings));
 
     if (PvNode)
         bestValue = std::min(bestValue, maxValue);
@@ -1425,7 +1470,10 @@ moves_loop: // When in check, search starts from here
     }
 
     Thread* thisThread = pos.this_thread();
-    const bool useMaterialPruning = material_pruning_enabled(pos);
+    const EngineSettings& settings = thisThread->settings;
+    const bool useMaterialPruning = material_pruning_enabled(pos, settings.openingPlies);
+    const bool useFutility = settings.useFutility && (useMaterialPruning || settings.openingFutility);
+    const bool useSeePruning = settings.useSeePruning && (useMaterialPruning || settings.openingSee);
 
     // Less aggressive quiescence can be large. Check time and stop requests
     // here as well as in the main search so long tactical lines remain bounded.
@@ -1449,7 +1497,7 @@ moves_loop: // When in check, search starts from here
     // Decide whether or not to include checks: this fixes also the type of
     // TT entry depth that we are going to use. Note that in qsearch we use
     // only two types of depth in TT: DEPTH_QS_CHECKS or DEPTH_QS_NO_CHECKS.
-    ttDepth = inCheck || depth >= DEPTH_QS_CHECKS ? DEPTH_QS_CHECKS
+    ttDepth = inCheck || (settings.useQChecks && depth >= DEPTH_QS_CHECKS) ? DEPTH_QS_CHECKS
                                                   : DEPTH_QS_NO_CHECKS;
     // Transposition table lookup
     posKey = Search::tt_key(pos);
@@ -1458,7 +1506,8 @@ moves_loop: // When in check, search starts from here
     ttMove = ttHit ? tte->move() : MOVE_NONE;
     pvHit = ttHit && tte->is_pv();
 
-    if (  !PvNode
+    if (  settings.useTtCutoffs
+        && !PvNode
         && ttHit
         && tte->depth() >= ttDepth
         && ttValue != VALUE_NONE // Only in case of TT access race
@@ -1481,14 +1530,15 @@ moves_loop: // When in check, search starts from here
                 ss->staticEval = bestValue = evaluate(pos);
 
             // Can ttValue be used as a better position evaluation?
-            if (    ttValue != VALUE_NONE
+            if (    settings.useTtCutoffs
+                && ttValue != VALUE_NONE
                 && (tte->bound() & (ttValue > bestValue ? BOUND_LOWER : BOUND_UPPER)))
                 bestValue = ttValue;
         }
         else
             ss->staticEval = bestValue =
             (ss-1)->currentMove != MOVE_NULL ? evaluate(pos)
-                                             : -(ss-1)->staticEval + 2 * Eval::tempo(pos.game_ply());
+                                             : -(ss-1)->staticEval + 2 * Eval::tempo(pos.game_ply(), settings);
 
         // Stand pat. Return immediately if static value is at least beta
         if (bestValue >= beta)
@@ -1503,7 +1553,7 @@ moves_loop: // When in check, search starts from here
         if (PvNode && bestValue > alpha)
             alpha = bestValue;
 
-        futilityBase = bestValue + 154;
+        futilityBase = bestValue + settings.qFutilityMargin;
     }
 
     const PieceToHistory* contHist[] = { (ss-1)->continuationHistory, (ss-2)->continuationHistory,
@@ -1530,7 +1580,7 @@ moves_loop: // When in check, search starts from here
       moveCount++;
 
       // Futility pruning
-      if (    useMaterialPruning
+      if (    useFutility
           && !inCheck
           && !givesCheck
           &&  futilityBase > -VALUE_KNOWN_WIN
@@ -1546,7 +1596,7 @@ moves_loop: // When in check, search starts from here
               continue;
           }
 
-          if (futilityBase <= alpha && !pos.see_ge(move, VALUE_ZERO + 1))
+          if (useSeePruning && futilityBase <= alpha && !pos.see_ge(move, VALUE_ZERO + 1))
           {
               bestValue = std::max(bestValue, futilityBase);
               continue;
@@ -1560,7 +1610,7 @@ moves_loop: // When in check, search starts from here
                        && !pos.capture(move);
 
       // Don't search moves with negative SEE values
-      if (useMaterialPruning && (!inCheck || evasionPrunable) && !pos.see_ge(move))
+      if (useSeePruning && (!inCheck || evasionPrunable) && !pos.see_ge(move))
           continue;
 
       // Speculative prefetch as early as possible
@@ -1668,13 +1718,14 @@ moves_loop: // When in check, search starts from here
     int bonus1, bonus2;
     Color us = pos.side_to_move();
     Thread* thisThread = pos.this_thread();
+    const EngineSettings& settings = thisThread->settings;
     CapturePieceToHistory& captureHistory = thisThread->captureHistory;
     Piece moved_piece = pos.moved_piece(bestMove);
     PieceType captured = type_of(pos.piece_on(to_sq(bestMove)));
 
-    bonus1 = stat_bonus(depth + 1);
+    bonus1 = stat_bonus(depth + 1, settings);
     bonus2 = bestValue > beta + PawnValueMg ? bonus1               // larger bonus
-                                            : stat_bonus(depth);   // smaller bonus
+                                            : stat_bonus(depth, settings);   // smaller bonus
 
     if (!pos.capture_or_promotion(bestMove))
     {

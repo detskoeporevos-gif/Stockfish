@@ -24,7 +24,7 @@ jobs:
           python-version: '3.12'
 
       - name: Configure native x64 build
-        run: cmake -S . -B build -A x64
+        run: cmake -S . -B build -A x64 -DSTOCKFISH_BUILD_TESTS=ON
 
       - name: Build executable
         run: cmake --build build --config Release --parallel 2
@@ -34,7 +34,17 @@ jobs:
         run: |
           $exe = Join-Path $env:GITHUB_WORKSPACE 'build/Release/stockfish.exe'
           if (-not (Test-Path $exe)) { throw "Executable not found: $exe" }
+          & (Join-Path $env:GITHUB_WORKSPACE 'build/Release/stockfish_tuning_test.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:GITHUB_WORKSPACE 'build/Release/stockfish_policy_test.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/tactical_uci_test.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/engine_settings_test.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/tuning_uci_test.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/export_uci_options.py $exe docs/engine-options.ru.md --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Prepare executable and source archive
@@ -43,6 +53,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path artifact | Out-Null
           Copy-Item build/Release/stockfish.exe artifact/stockfish-11-tactical-x64.exe
           Copy-Item Readme.md, Copying.txt artifact/
+          Copy-Item -Recurse docs artifact/docs
+          Copy-Item -Recurse experiments artifact/experiments
           git archive --format=zip --output=artifact/source.zip HEAD
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $hash = (Get-FileHash artifact/stockfish-11-tactical-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()

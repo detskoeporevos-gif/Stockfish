@@ -23,43 +23,11 @@
 #include "bitboard.h"
 #include "endgame.h"
 #include "movegen.h"
+#include "thread.h"
 
 using std::string;
 
 namespace {
-
-  // Table used to drive the king towards the edge of the board
-  // in KX vs K and KQ vs KR endgames.
-  constexpr int PushToEdges[SQUARE_NB] = {
-    100, 90, 80, 70, 70, 80, 90, 100,
-     90, 70, 60, 50, 50, 60, 70,  90,
-     80, 60, 40, 30, 30, 40, 60,  80,
-     70, 50, 30, 20, 20, 30, 50,  70,
-     70, 50, 30, 20, 20, 30, 50,  70,
-     80, 60, 40, 30, 30, 40, 60,  80,
-     90, 70, 60, 50, 50, 60, 70,  90,
-    100, 90, 80, 70, 70, 80, 90, 100
-  };
-
-  // Table used to drive the king towards a corner square of the
-  // right color in KBN vs K endgames.
-  constexpr int PushToCorners[SQUARE_NB] = {
-     6400, 6080, 5760, 5440, 5120, 4800, 4480, 4160,
-     6080, 5760, 5440, 5120, 4800, 4480, 4160, 4480,
-     5760, 5440, 4960, 4480, 4480, 4000, 4480, 4800,
-     5440, 5120, 4480, 3840, 3520, 4480, 4800, 5120,
-     5120, 4800, 4480, 3520, 3840, 4480, 5120, 5440,
-     4800, 4480, 4000, 4480, 4480, 4960, 5440, 5760,
-     4480, 4160, 4480, 4800, 5120, 5440, 5760, 6080,
-     4160, 4480, 4800, 5120, 5440, 5760, 6080, 6400
-  };
-
-  // Tables used to drive a piece towards or away from another piece
-  constexpr int PushClose[8] = { 0, 0, 100, 80, 60, 40, 20, 10 };
-  constexpr int PushAway [8] = { 0, 5, 20, 40, 60, 80, 90, 100 };
-
-  // Pawn Rank based scaling factors used in KRPPKRP endgame
-  constexpr int KRPPKRPScaleFactors[RANK_NB] = { 0, 9, 10, 14, 21, 44, 0, 0 };
 
 #ifndef NDEBUG
   bool verify_material(const Position& pos, Color c, Value npm, int pawnsCnt) {
@@ -129,8 +97,8 @@ Value Endgame<KXK>::operator()(const Position& pos) const {
 
   Value result =  pos.non_pawn_material(strongSide)
                 + pos.count<PAWN>(strongSide) * PawnValueEg
-                + PushToEdges[loserKSq]
-                + PushClose[distance(winnerKSq, loserKSq)];
+                + pos.this_thread()->settings.endgameEdge[loserKSq]
+                + pos.this_thread()->settings.endgameClose[distance(winnerKSq, loserKSq)];
 
   if (   pos.count<QUEEN>(strongSide)
       || pos.count<ROOK>(strongSide)
@@ -159,8 +127,8 @@ Value Endgame<KBNK>::operator()(const Position& pos) const {
   // to drive to opposite corners (A8/H1).
 
   Value result =  VALUE_KNOWN_WIN
-                + PushClose[distance(winnerKSq, loserKSq)]
-                + PushToCorners[opposite_colors(bishopSq, SQ_A1) ? ~loserKSq : loserKSq];
+                + pos.this_thread()->settings.endgameClose[distance(winnerKSq, loserKSq)]
+                + pos.this_thread()->settings.endgameCorner[opposite_colors(bishopSq, SQ_A1) ? ~loserKSq : loserKSq];
 
   assert(abs(result) < VALUE_MATE_IN_MAX_PLY);
   return strongSide == pos.side_to_move() ? result : -result;
@@ -184,7 +152,7 @@ Value Endgame<KPK>::operator()(const Position& pos) const {
   if (!Bitbases::probe(wksq, psq, bksq, us))
       return VALUE_DRAW;
 
-  Value result = VALUE_KNOWN_WIN + PawnValueEg + Value(rank_of(psq));
+  Value result = VALUE_KNOWN_WIN + PawnValueEg + Value(pos.this_thread()->settings.endgameKpkRank * rank_of(psq));
 
   return strongSide == pos.side_to_move() ? result : -result;
 }
@@ -224,10 +192,12 @@ Value Endgame<KRKP>::operator()(const Position& pos) const {
            && distance(bksq, psq) == 1
            && rank_of(wksq) >= RANK_4
            && distance(wksq, psq) > 2 + (pos.side_to_move() == strongSide))
-      result = Value(80) - 8 * distance(wksq, psq);
+      result = Value(pos.this_thread()->settings.endgameKrkpBlocked)
+             - pos.this_thread()->settings.endgameKrkpDistance * distance(wksq, psq);
 
   else
-      result =  Value(200) - 8 * (  distance(wksq, psq + SOUTH)
+      result =  Value(pos.this_thread()->settings.endgameKrkpGeneral)
+                - pos.this_thread()->settings.endgameKrkpDistance * (  distance(wksq, psq + SOUTH)
                                   - distance(bksq, psq + SOUTH)
                                   - distance(psq, queeningSq));
 
@@ -243,7 +213,7 @@ Value Endgame<KRKB>::operator()(const Position& pos) const {
   assert(verify_material(pos, strongSide, RookValueMg, 0));
   assert(verify_material(pos, weakSide, BishopValueMg, 0));
 
-  Value result = Value(PushToEdges[pos.square<KING>(weakSide)]);
+  Value result = Value(pos.this_thread()->settings.endgameEdge[pos.square<KING>(weakSide)]);
   return strongSide == pos.side_to_move() ? result : -result;
 }
 
@@ -258,7 +228,7 @@ Value Endgame<KRKN>::operator()(const Position& pos) const {
 
   Square bksq = pos.square<KING>(weakSide);
   Square bnsq = pos.square<KNIGHT>(weakSide);
-  Value result = Value(PushToEdges[bksq] + PushAway[distance(bksq, bnsq)]);
+  Value result = Value(pos.this_thread()->settings.endgameEdge[bksq] + pos.this_thread()->settings.endgameAway[distance(bksq, bnsq)]);
   return strongSide == pos.side_to_move() ? result : -result;
 }
 
@@ -277,7 +247,7 @@ Value Endgame<KQKP>::operator()(const Position& pos) const {
   Square loserKSq = pos.square<KING>(weakSide);
   Square pawnSq = pos.square<PAWN>(weakSide);
 
-  Value result = Value(PushClose[distance(winnerKSq, loserKSq)]);
+  Value result = Value(pos.this_thread()->settings.endgameClose[distance(winnerKSq, loserKSq)]);
 
   if (   relative_rank(weakSide, pawnSq) != RANK_7
       || distance(loserKSq, pawnSq) != 1
@@ -303,8 +273,8 @@ Value Endgame<KQKR>::operator()(const Position& pos) const {
 
   Value result =  QueenValueEg
                 - RookValueEg
-                + PushToEdges[loserKSq]
-                + PushClose[distance(winnerKSq, loserKSq)];
+                + pos.this_thread()->settings.endgameEdge[loserKSq]
+                + pos.this_thread()->settings.endgameClose[distance(winnerKSq, loserKSq)];
 
   return strongSide == pos.side_to_move() ? result : -result;
 }
@@ -319,7 +289,7 @@ Value Endgame<KNNKP>::operator()(const Position& pos) const {
 
   Value result =  2 * KnightValueEg
                 - PawnValueEg
-                + PushToEdges[pos.square<KING>(weakSide)];
+                + pos.this_thread()->settings.endgameEdge[pos.square<KING>(weakSide)];
 
   return strongSide == pos.side_to_move() ? result : -result;
 }
@@ -493,7 +463,8 @@ ScaleFactor Endgame<KRPKR>::operator()(const Position& pos) const {
       && wrsq != queeningSq
       && (distance(wksq, queeningSq) < distance(bksq, queeningSq) - 2 + tempo)
       && (distance(wksq, queeningSq) < distance(bksq, wrsq) + tempo))
-      return ScaleFactor(SCALE_FACTOR_MAX - 2 * distance(wksq, queeningSq));
+      return ScaleFactor(clamp(int(SCALE_FACTOR_MAX) - pos.this_thread()->settings.endgameKrpkRKingDistance
+                               * distance(wksq, queeningSq), 0, int(SCALE_FACTOR_MAX)));
 
   // Similar to the above, but with the pawn further back
   if (   f != FILE_A
@@ -504,19 +475,22 @@ ScaleFactor Endgame<KRPKR>::operator()(const Position& pos) const {
       && (  distance(bksq, wrsq) + tempo >= 3
           || (    distance(wksq, queeningSq) < distance(bksq, wrsq) + tempo
               && (distance(wksq, wpsq + NORTH) < distance(bksq, wrsq) + tempo))))
-      return ScaleFactor(  SCALE_FACTOR_MAX
-                         - 8 * distance(wpsq, queeningSq)
-                         - 2 * distance(wksq, queeningSq));
+      return ScaleFactor(clamp(int(SCALE_FACTOR_MAX)
+                       - pos.this_thread()->settings.endgameKrpkRPawnDistance * distance(wpsq, queeningSq)
+                       - pos.this_thread()->settings.endgameKrpkRKingDistance * distance(wksq, queeningSq),
+                       0, int(SCALE_FACTOR_MAX)));
 
   // If the pawn is not far advanced and the defending king is somewhere in
   // the pawn's path, it's probably a draw.
   if (r <= RANK_4 && bksq > wpsq)
   {
       if (file_of(bksq) == file_of(wpsq))
-          return ScaleFactor(10);
+          return ScaleFactor(pos.this_thread()->settings.endgameKrpkRBlocked);
       if (   distance<File>(bksq, wpsq) == 1
           && distance(wksq, bksq) > 2)
-          return ScaleFactor(24 - 2 * distance(wksq, bksq));
+          return ScaleFactor(clamp(pos.this_thread()->settings.endgameKrpkRAdjacent
+                           - pos.this_thread()->settings.endgameKrpkRAdjacentDistance * distance(wksq, bksq),
+                           0, int(SCALE_FACTOR_MAX)));
   }
   return SCALE_FACTOR_NONE;
 }
@@ -546,9 +520,9 @@ ScaleFactor Endgame<KRPKB>::operator()(const Position& pos) const {
           int d = distance(psq + 3 * push, ksq);
 
           if (d <= 2 && !(d == 0 && ksq == pos.square<KING>(strongSide) + 2 * push))
-              return ScaleFactor(24);
+              return ScaleFactor(pos.this_thread()->settings.endgameKrpkBNear);
           else
-              return ScaleFactor(48);
+              return ScaleFactor(pos.this_thread()->settings.endgameKrpkBFar);
       }
 
       // When the pawn has moved to the 6th rank we can be fairly sure
@@ -559,7 +533,7 @@ ScaleFactor Endgame<KRPKB>::operator()(const Position& pos) const {
           && distance(psq + 2 * push, ksq) <= 1
           && (PseudoAttacks[BISHOP][bsq] & (psq + push))
           && distance<File>(bsq, psq) >= 2)
-          return ScaleFactor(8);
+          return ScaleFactor(pos.this_thread()->settings.endgameKrpkBAdvanced);
   }
 
   return SCALE_FACTOR_NONE;
@@ -588,7 +562,7 @@ ScaleFactor Endgame<KRPPKRP>::operator()(const Position& pos) const {
       && relative_rank(strongSide, bksq) > r)
   {
       assert(r > RANK_1 && r < RANK_7);
-      return ScaleFactor(KRPPKRPScaleFactors[r]);
+      return ScaleFactor(pos.this_thread()->settings.endgameRookPawnScale[r]);
   }
   return SCALE_FACTOR_NONE;
 }

@@ -105,8 +105,11 @@ public:
 
         if (!l.file.is_open())
         {
+            // An unavailable log destination should not terminate an engine,
+            // especially when restoring a saved UCI profile on another PC.
             cerr << "Unable to open debug log file " << fname << endl;
-            exit(EXIT_FAILURE);
+            l.file.clear();
+            return;
         }
 
         cin.rdbuf(&l.in);

@@ -535,8 +535,9 @@ icc-profile-use:
 	EXTRACXXFLAGS='-prof_use -prof_dir ./profdir' \
 	all
 
-.depend:
-	-@$(CXX) $(DEPENDFLAGS) -MM $(OBJS:.o=.cpp) > $@ 2> /dev/null
+.depend: $(wildcard *.cpp *.h *.inc syzygy/*.cpp syzygy/*.h)
+	-@$(CXX) $(DEPENDFLAGS) -MM $(filter-out syzygy/tbprobe.cpp,$(OBJS:.o=.cpp)) > $@ 2> /dev/null
+	-@$(CXX) $(DEPENDFLAGS) -MM -MT syzygy/tbprobe.o syzygy/tbprobe.cpp >> $@ 2> /dev/null
 
 -include .depend
 

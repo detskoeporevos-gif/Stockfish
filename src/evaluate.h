@@ -23,18 +23,19 @@
 
 #include <string>
 
+#include "engine_settings.h"
 #include "types.h"
 
 class Position;
 
 namespace Eval {
 
-constexpr Value Tempo = Value(28); // Must be visible to search
-constexpr Value OpeningTempo = Value(40);
-
-constexpr Value tempo(int gamePly) {
-  return gamePly < TACTICAL_OPENING_PLIES ? OpeningTempo : Tempo;
+inline Value tempo(int gamePly, const EngineSettings& settings) {
+  return Value(gamePly < settings.openingPlies ? settings.openingTempo : settings.normalTempo);
 }
+
+// Convenience for callers and tests using the original defaults.
+inline Value tempo(int gamePly) { return tempo(gamePly, EngineSettings()); }
 
 std::string trace(const Position& pos);
 

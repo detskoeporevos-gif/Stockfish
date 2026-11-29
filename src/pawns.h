@@ -52,6 +52,7 @@ struct Entry {
   Score evaluate_shelter(const Position& pos, Square ksq);
 
   Key key;
+  uint64_t revision;
   Score scores[COLOR_NB];
   Bitboard passedPawns[COLOR_NB];
   Bitboard pawnAttacks[COLOR_NB];

@@ -28,12 +28,9 @@ namespace {
 
   // Polynomial material imbalance parameters
 
-  constexpr int AsymmetryBonus = 50;
-
-  // Count only the unmatched pieces; this is independent of the player's color
-  // and can therefore be cached in the material hash table. The bonus is applied
-  // for the root player, rather than always favoring a particular material side.
-  int asymmetry_bonus(const Position& pos) {
+  // Cache only whether the material matches, not the adjustable bonus or root
+  // player. This keeps material entries valid when settings are changed.
+  bool asymmetry_pattern(const Position& pos) {
     int queens = pos.count<QUEEN>(WHITE) - pos.count<QUEEN>(BLACK);
     int rooks = pos.count<ROOK>(WHITE) - pos.count<ROOK>(BLACK);
     int minors = pos.count<KNIGHT>(WHITE) + pos.count<BISHOP>(WHITE)
@@ -43,30 +40,8 @@ namespace {
                              && rooks == -queens && minors == -queens;
     bool rookForTwoMinors = queens == 0 && (rooks == 1 || rooks == -1)
                          && minors == -2 * rooks;
-    return queenForRookAndMinor || rookForTwoMinors ? AsymmetryBonus : 0;
+    return queenForRookAndMinor || rookForTwoMinors;
   }
-
-  constexpr int QuadraticOurs[][PIECE_TYPE_NB] = {
-    //            OUR PIECES
-    // pair pawn knight bishop rook queen
-    {1438                               }, // Bishop pair
-    {  40,   38                         }, // Pawn
-    {  32,  255, -62                    }, // Knight      OUR PIECES
-    {   0,  104,   4,    0              }, // Bishop
-    { -26,   -2,  47,   105,  -208      }, // Rook
-    {-189,   24, 117,   133,  -134, -6  }  // Queen
-  };
-
-  constexpr int QuadraticTheirs[][PIECE_TYPE_NB] = {
-    //           THEIR PIECES
-    // pair pawn knight bishop rook queen
-    {   0                               }, // Bishop pair
-    {  36,    0                         }, // Pawn
-    {   9,   63,   0                    }, // Knight      OUR PIECES
-    {  59,   65,  42,     0             }, // Bishop
-    {  46,   39,  24,   -24,    0       }, // Rook
-    {  97,  100, -42,   137,  268,    0 }  // Queen
-  };
 
   // Endgame evaluation and scaling functions are accessed directly and not through
   // the function maps because they correspond to more than one material hash key.
@@ -98,7 +73,7 @@ namespace {
   /// imbalance() calculates the imbalance by comparing the piece count of each
   /// piece type for both colors.
   template<Color Us>
-  int imbalance(const int pieceCount[][PIECE_TYPE_NB]) {
+  int imbalance(const int pieceCount[][PIECE_TYPE_NB], const EngineSettings& settings) {
 
     constexpr Color Them = (Us == WHITE ? BLACK : WHITE);
 
@@ -113,8 +88,8 @@ namespace {
         int v = 0;
 
         for (int pt2 = NO_PIECE_TYPE; pt2 <= pt1; ++pt2)
-            v +=  QuadraticOurs[pt1][pt2] * pieceCount[Us][pt2]
-                + QuadraticTheirs[pt1][pt2] * pieceCount[Them][pt2];
+            v +=  settings.imbalanceOurs[pt1][pt2] * pieceCount[Us][pt2]
+                + settings.imbalanceTheirs[pt1][pt2] * pieceCount[Them][pt2];
 
         bonus += pieceCount[Us][pt1] * v;
     }
@@ -136,12 +111,14 @@ Entry* probe(const Position& pos) {
   Key key = pos.material_key();
   Entry* e = pos.this_thread()->materialTable[key];
 
-  if (e->key == key)
+  const EngineSettings& settings = pos.this_thread()->settings;
+  if (e->key == key && e->revision == settings.cacheRevision)
       return e;
 
   std::memset(e, 0, sizeof(Entry));
   e->key = key;
-  e->asymmetryBonus = uint8_t(asymmetry_bonus(pos));
+  e->revision = settings.cacheRevision;
+  e->asymmetryPattern = uint8_t(asymmetry_pattern(pos));
   e->factor[WHITE] = e->factor[BLACK] = (uint8_t)SCALE_FACTOR_NORMAL;
 
   Value npm_w = pos.non_pawn_material(WHITE);
@@ -154,11 +131,15 @@ Entry* probe(const Position& pos) {
   // Let's look if we have a specialized evaluation function for this particular
   // material configuration. Firstly we look for a fixed configuration one, then
   // for a generic one if the previous search failed.
-  if ((e->evaluationFunction = Endgames::probe<Value>(key)) != nullptr)
+  const auto* evaluation = settings.useSpecialEndgames ? Endgames::probe<Value>(key) : nullptr;
+  if (evaluation && settings.endgameEnabled[evaluation->code])
+  {
+      e->evaluationFunction = evaluation;
       return e;
+  }
 
   for (Color c : { WHITE, BLACK })
-      if (is_KXK(pos, c))
+      if (settings.useSpecialEndgames && settings.endgameEnabled[KXK] && is_KXK(pos, c))
       {
           e->evaluationFunction = &EvaluateKXK[c];
           return e;
@@ -166,9 +147,9 @@ Entry* probe(const Position& pos) {
 
   // OK, we didn't find any special evaluation function for the current material
   // configuration. Is there a suitable specialized scaling function?
-  const auto* sf = Endgames::probe<ScaleFactor>(key);
+  const auto* sf = settings.useEndgameScaling ? Endgames::probe<ScaleFactor>(key) : nullptr;
 
-  if (sf)
+  if (sf && settings.endgameEnabled[sf->code])
   {
       e->scalingFunction[sf->strongSide] = sf; // Only strong color assigned
       return e;
@@ -179,28 +160,22 @@ Entry* probe(const Position& pos) {
   // case we don't return after setting the function.
   for (Color c : { WHITE, BLACK })
   {
-    if (is_KBPsK(pos, c))
+    if (settings.useEndgameScaling && settings.endgameEnabled[KBPsK] && is_KBPsK(pos, c))
         e->scalingFunction[c] = &ScaleKBPsK[c];
 
-    else if (is_KQKRPs(pos, c))
+    else if (settings.useEndgameScaling && settings.endgameEnabled[KQKRPs] && is_KQKRPs(pos, c))
         e->scalingFunction[c] = &ScaleKQKRPs[c];
   }
 
-  if (npm_w + npm_b == VALUE_ZERO && pos.pieces(PAWN)) // Only pawns on the board
+  if (settings.useEndgameScaling && npm_w + npm_b == VALUE_ZERO && pos.pieces(PAWN)) // Only pawns on the board
   {
-      if (!pos.count<PAWN>(BLACK))
-      {
-          assert(pos.count<PAWN>(WHITE) >= 2);
-
+      // With the specialized KPK evaluation disabled, a lone pawn can reach
+      // this fallback too; KPsK is defined only for two or more pawns.
+      if (settings.endgameEnabled[KPsK] && !pos.count<PAWN>(BLACK) && pos.count<PAWN>(WHITE) >= 2)
           e->scalingFunction[WHITE] = &ScaleKPsK[WHITE];
-      }
-      else if (!pos.count<PAWN>(WHITE))
-      {
-          assert(pos.count<PAWN>(BLACK) >= 2);
-
+      else if (settings.endgameEnabled[KPsK] && !pos.count<PAWN>(WHITE) && pos.count<PAWN>(BLACK) >= 2)
           e->scalingFunction[BLACK] = &ScaleKPsK[BLACK];
-      }
-      else if (pos.count<PAWN>(WHITE) == 1 && pos.count<PAWN>(BLACK) == 1)
+      else if (settings.endgameEnabled[KPKP] && pos.count<PAWN>(WHITE) == 1 && pos.count<PAWN>(BLACK) == 1)
       {
           // This is a special case because we set scaling functions
           // for both colors instead of only one.
@@ -214,11 +189,11 @@ Entry* probe(const Position& pos) {
   // drawish scale factor for cases such as KRKBP and KmmKm (except for KBBKN).
   if (!pos.count<PAWN>(WHITE) && npm_w - npm_b <= BishopValueMg)
       e->factor[WHITE] = uint8_t(npm_w <  RookValueMg   ? SCALE_FACTOR_DRAW :
-                                 npm_b <= BishopValueMg ? 4 : 14);
+                                 npm_b <= BishopValueMg ? settings.scaleNoPawnMinor : settings.scaleNoPawnOther);
 
   if (!pos.count<PAWN>(BLACK) && npm_b - npm_w <= BishopValueMg)
       e->factor[BLACK] = uint8_t(npm_b <  RookValueMg   ? SCALE_FACTOR_DRAW :
-                                 npm_w <= BishopValueMg ? 4 : 14);
+                                 npm_w <= BishopValueMg ? settings.scaleNoPawnMinor : settings.scaleNoPawnOther);
 
   // Evaluate the material imbalance. We use PIECE_TYPE_NONE as a place holder
   // for the bishop pair "extended piece", which allows us to be more flexible
@@ -229,7 +204,7 @@ Entry* probe(const Position& pos) {
   { pos.count<BISHOP>(BLACK) > 1, pos.count<PAWN>(BLACK), pos.count<KNIGHT>(BLACK),
     pos.count<BISHOP>(BLACK)    , pos.count<ROOK>(BLACK), pos.count<QUEEN >(BLACK) } };
 
-  e->value = int16_t((imbalance<WHITE>(pieceCount) - imbalance<BLACK>(pieceCount)) / 16);
+  e->value = (imbalance<WHITE>(pieceCount, settings) - imbalance<BLACK>(pieceCount, settings)) / 16;
   return e;
 }
 

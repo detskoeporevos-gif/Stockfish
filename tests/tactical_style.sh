@@ -18,4 +18,10 @@ done
 ${CXX:-${COMPILER:-g++}} -std=c++11 -O2 -DIS_64BIT -Isrc -pthread \
     tests/tactical_style_test.cc $objects -o "$tmpdir/tactical_style_test"
 "$tmpdir/tactical_style_test"
+${CXX:-${COMPILER:-g++}} -std=c++11 -O2 -DIS_64BIT -Isrc -pthread \
+    tests/tuning_snapshot_test.cc $objects -o "$tmpdir/tuning_snapshot_test"
+"$tmpdir/tuning_snapshot_test"
 python3 tests/tactical_uci_test.py ./src/stockfish
+python3 tests/engine_settings_test.py ./src/stockfish
+python3 tests/tuning_uci_test.py ./src/stockfish
+python3 tools/export_uci_options.py ./src/stockfish docs/engine-options.ru.md --check

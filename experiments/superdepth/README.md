@@ -2,7 +2,9 @@
 
 ## What changed
 
-`SuperDepth` is an **optional, default-off** UCI check option. With it enabled,
+`SuperDepth` is an **optional, default-off** UCI check option. The measurements
+below used the defaults (opening boundary 44 plies, minimum move 3, extra
+reduction 1); these are now configurable in engine settings. With the defaults,
 and only at search nodes whose current game ply is below 44, the engine can add
 one ply to the existing LMR reduction for eligible non-root late moves starting
 with move 3, when the side to move is not in check and the move does not give

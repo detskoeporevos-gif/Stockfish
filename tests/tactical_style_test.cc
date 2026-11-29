@@ -61,6 +61,41 @@ void test_opening_boundary() {
   pos.undo_null_move();
 }
 
+void test_configurable_policy() {
+  Position pos;
+  StateInfo state;
+  Thread* thread = Threads.main();
+  EngineSettings settings;
+  settings.openingPlies = 60;
+  settings.openingTempo = 70;
+  settings.normalTempo = 10;
+
+  const std::string board = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR ";
+  set(pos, state, board + "b KQkq - 0 30");
+  check(pos.game_ply() == 59 && !Search::material_pruning_enabled(pos, settings.openingPlies),
+        "configurable opening is active at ply 59");
+  check(Eval::tempo(pos.game_ply(), settings) == Value(70), "custom opening tempo");
+  set(pos, state, board + "w KQkq - 0 31");
+  check(pos.game_ply() == 60 && Search::material_pruning_enabled(pos, settings.openingPlies),
+        "configurable opening ends at ply 60");
+  check(Eval::tempo(pos.game_ply(), settings) == Value(10), "custom normal tempo");
+  check(Search::tactical_lmr_reduction(5, 0) == 0, "default tactical LMR is disabled");
+  check(Search::tactical_lmr_reduction(5, 50) == 2, "tactical LMR can be halved");
+  check(Search::tactical_lmr_reduction(-2, 50) == 0, "negative reductions remain full depth");
+
+  // Longer openings need distinct TT contexts past the old 44-ply boundary.
+  thread->settings.openingPlies = MAX_TACTICAL_OPENING_PLIES;
+  thread->rootSide = WHITE;
+  set(pos, state, board + "w KQkq - 0 100");
+  Key penultimate = Search::tt_key(pos); // ply 198
+  set(pos, state, board + "w KQkq - 0 101");
+  Key late = Search::tt_key(pos); // ply 200
+  check(penultimate != late, "extended opening has a distinct TT key");
+  set(pos, state, board + "w KQkq - 0 102");
+  check(Search::tt_key(pos) == late, "TT context stabilizes after the configured boundary");
+  thread->settings = EngineSettings();
+}
+
 void test_see_and_lmr_policy() {
   Position pos;
   StateInfo state;
@@ -148,6 +183,63 @@ void test_super_depth_policy() {
         "early moves get no additional reduction");
   check(Search::super_depth_reduction(true, false, false, false, false, 3, true) == 0,
         "protected moves get no additional reduction");
+  check(Search::super_depth_reduction(true, false, false, false, false, 5, false, 6, 3) == 0,
+        "custom SuperDepth move threshold delays the reduction");
+  check(Search::super_depth_reduction(true, false, false, false, false, 6, false, 6, 3) == 3,
+        "custom SuperDepth reduction applies after its threshold");
+  check(Search::super_depth_reduction(true, false, false, false, false, 6, true, 6, 3) == 0,
+        "custom SuperDepth still protects tactical moves");
+}
+
+void test_countermove_sentinel() {
+  for (int threshold : {-5000, 0, 5000})
+  {
+      check(Search::countermove_history_below(-1, threshold, false),
+            "missing history is below any tuned pruning threshold");
+      check(Search::countermove_history_below(threshold - 1, threshold, true),
+            "real history below the threshold is prunable");
+      check(!Search::countermove_history_below(threshold, threshold, true),
+            "real history at the threshold is not prunable");
+  }
+}
+
+void test_quiescence_checks_and_tt() {
+  Position pos;
+  StateInfo state;
+  Thread* thread = Threads.main();
+  const PieceToHistory* sentinel = &thread->continuationHistory[0][0][NO_PIECE][0];
+  const PieceToHistory* histories[] = {sentinel, sentinel, nullptr, sentinel, nullptr, sentinel};
+  const std::string open = "6k1/8/8/8/8/8/R7/6K1 w - - 0 40";
+  const Move quietCheck = make_move(SQ_A2, SQ_G2);
+  set(pos, state, open);
+  check(MoveList<LEGAL>(pos).contains(quietCheck) && pos.gives_check(quietCheck),
+        "quiescence test move is a legal quiet check");
+
+  thread->settings.useQChecks = true;
+  MovePicker enabled(pos, quietCheck, DEPTH_QS_CHECKS, &thread->mainHistory,
+                     &thread->captureHistory, histories, SQ_NONE);
+  check(enabled.next_move() == quietCheck, "enabled quiet-check TT move is returned");
+
+  thread->settings.useQChecks = false;
+  MovePicker disabled(pos, quietCheck, DEPTH_QS_CHECKS, &thread->mainHistory,
+                      &thread->captureHistory, histories, SQ_NONE);
+  check(disabled.next_move() == MOVE_NONE, "disabled quiet checks do not leak through a TT move");
+
+  set(pos, state, "r5k1/8/8/8/8/8/8/K7 w - - 0 40");
+  const Move evasion = make_move(SQ_A1, SQ_B1);
+  check(pos.checkers() && MoveList<LEGAL>(pos).contains(evasion),
+        "quiescence evasion is legal");
+  MovePicker evasions(pos, evasion, DEPTH_QS_CHECKS, &thread->mainHistory,
+                      &thread->captureHistory, histories, SQ_NONE);
+  check(evasions.next_move() == evasion,
+        "quiet-check switch must not suppress a quiet check evasion from TT");
+  MovePicker generated(pos, MOVE_NONE, DEPTH_QS_CHECKS, &thread->mainHistory,
+                       &thread->captureHistory, histories, SQ_NONE);
+  bool found = false;
+  for (Move move; (move = generated.next_move()) != MOVE_NONE;)
+      found |= move == evasion;
+  check(found, "quiet check evasions are still generated when quiet checks are disabled");
+  thread->settings = EngineSettings();
 }
 
 void test_material_style() {
@@ -162,6 +254,8 @@ void test_material_style() {
   Material::Entry* entry = Material::probe(pos);
   check(mg_value(entry->asymmetry_bonus()) == Value(50), "queen vs rook and knight bonus");
   check(eg_value(entry->asymmetry_bonus()) == Value(50), "endgame asymmetry bonus");
+  check(mg_value(entry->asymmetry_bonus(0)) == VALUE_ZERO, "asymmetry bonus can be disabled");
+  check(mg_value(entry->asymmetry_bonus(200)) == Value(200), "cached pattern uses current bonus");
 
   thread->rootSide = WHITE;
   Value whiteRoot = Eval::evaluate(pos);
@@ -241,8 +335,11 @@ int main() {
   Search::clear();
 
   test_opening_boundary();
+  test_configurable_policy();
   test_see_and_lmr_policy();
   test_super_depth_policy();
+  test_countermove_sentinel();
+  test_quiescence_checks_and_tt();
   test_material_style();
   test_transposition_context();
 

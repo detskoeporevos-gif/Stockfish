@@ -81,7 +81,7 @@ namespace {
   // setoption() is called when engine receives the "setoption" UCI command. The
   // function updates the UCI option ("name") to the given value ("value").
 
-  void setoption(istringstream& is) {
+  void setoption(istringstream& is, Position& pos) {
 
     string token, name, value;
 
@@ -95,10 +95,17 @@ namespace {
     while (is >> token)
         value += (value.empty() ? "" : " ") + token;
 
-    if (Options.count(name))
-        Options[name] = value;
-    else
+    if (!Options.count(name))
         sync_cout << "No such option: " << name << sync_endl;
+    else if (!Options[name].is_valid(value))
+        sync_cout << "info string Invalid value for option " << name << sync_endl;
+    else
+    {
+        Options[name] = value;
+        // A Threads change (including a settings-file load) replaces the main
+        // Thread. Keep the current UCI position attached to the live one.
+        pos.set_thread(Threads.main());
+    }
   }
 
 
@@ -167,7 +174,7 @@ namespace {
             else
                sync_cout << "\n" << Eval::trace(pos) << sync_endl;
         }
-        else if (token == "setoption")  setoption(is);
+        else if (token == "setoption")  setoption(is, pos);
         else if (token == "position")   position(pos, is, states);
         else if (token == "ucinewgame") { Search::clear(); elapsed = now(); } // Search::clear() may take some while
     }
@@ -227,7 +234,7 @@ void UCI::loop(int argc, char* argv[]) {
                     << "\n"       << Options
                     << "\nuciok"  << sync_endl;
 
-      else if (token == "setoption")  setoption(is);
+      else if (token == "setoption")  setoption(is, pos);
       else if (token == "go")         go(pos, is, states);
       else if (token == "position")   position(pos, is, states);
       else if (token == "ucinewgame") Search::clear();

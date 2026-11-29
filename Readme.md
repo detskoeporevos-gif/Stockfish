@@ -16,7 +16,7 @@ Stockfish with it.
 This checkout is a modified Stockfish 11 HCE build (2026-11-29), not the
 unmodified official release. It reports `Stockfish 11 Tactical` over UCI.
 
-* Before game ply 44 (the start of move 23), child, parent and quiescence
+* By default, before game ply 44 (the start of move 23), child, parent and quiescence
   futility pruning, ProbCut and SEE pruning are disabled. Move-count and
   history-based shallow pruning are also disabled in this interval. The
   position's **current** game ply is used inside the search, not just the
@@ -29,12 +29,12 @@ unmodified official release. It reports `Stockfish 11 Tactical` over UCI.
   piece. Razoring, null-move pruning, transposition cutoffs, quiescence move
   selection and other selective search mechanisms still apply. This is not
   an exhaustive search or a guarantee that a sacrifice is correct.
-* A 50-unit material style bonus favors the root player when the unmatched
+* By default, a 50-unit material style bonus favors the root player when the unmatched
   material is queen versus rook plus minor, or rook versus two minors. This
   is a subjective preference, not a claim about objective evaluation. It is
   scaled normally by game phase and endgame factors. `eval` treats the side
   to move as the root side for displaying the Asymmetry term.
-* The middlegame king-danger divisor is 3200; tempo is 40 before ply 44 and
+* By default, the middlegame king-danger divisor is 3200; tempo is 40 before ply 44 and
   28 afterwards. Piece values and piece-square tables are unchanged. MultiPV
   defaults to 4 and Contempt to 24. Set `MultiPV` to 1 to search a single
   line more deeply within a fixed time.
@@ -55,11 +55,13 @@ setoption name SuperDepth value true
 setoption name MultiPV value 4
 ```
 
-Before game ply 44, it adds up to one extra ply of late-move reduction to
-eligible late moves that neither give check nor evade check. It also avoids
-LMR on certain quiet moves that uncover an enemy sliding attack on a friendly
-rook or queen. The existing protection for negative-SEE and special moves
-remains in place. No number is added to the UCI depth: the engine reports its
+Before the configurable tactical-opening boundary (by default game ply 44),
+it adds one extra ply of late-move reduction by default to eligible late moves that
+neither give check nor evade check. `SuperDepth Minimum Move` and `SuperDepth
+Extra Reduction` adjust the threshold and amount. It also protects quiet moves that
+uncover an enemy sliding attack on a friendly rook or queen. The protection for
+negative-SEE and special moves remains in place. By default protected moves
+receive no LMR; `Tactical LMR Percent` can allow up to half a normal reduction. No number is added to the UCI depth: the engine reports its
 normal iterative-deepening depth. Some branches are searched more selectively,
 so the result is not equivalent to a full-width search at that depth. The
 protection detects only one type of discovered attack, not every sacrifice.
@@ -73,6 +75,29 @@ history and stops an active search. For more time per single line, you can set
 `Skill Level` and `UCI_LimitStrength` deliberately weaken play, and their old
 Elo calibration is not a measured rating for this modified build.
 
+### Adjustable engine parameters and profiles
+
+The default tactical and evaluation settings are now adjustable in any UCI GUI.
+`Tactical Opening Moves` (default 22) sets the shared opening boundary; four
+`Opening ...` switches independently permit opening pruning and `Tactical LMR
+Percent` controls reductions of protected moves. Opening/normal tempo, the
+asymmetry bonus, individual HCE/king-safety/mobility/pawn/endgame coefficients,
+search heuristics and time-management parameters are adjustable. The engine
+announces 730 UCI options; the exact names, defaults and ranges are in
+[the catalog](docs/engine-options.ru.md). Existing piece values and PSQT are
+unchanged. Non-default settings are experiments, not a proven Elo gain.
+
+`Settings File` selects a profile path; `Save Settings` explicitly saves the
+current non-button options, and `Load Settings` explicitly restores them. Files
+are **not** loaded automatically at startup. Profiles include ordinary options
+and paths such as the debug log and Syzygy path, so load only trusted files.
+A UCI GUI may retain and later reapply its own values; UCI option declarations
+show factory defaults, not the current contents of a loaded profile.
+
+See [the full Russian settings and save/load guide](docs/engine-settings.ru.md),
+[the source-based comparison with other engines](docs/engine-research.ru.md),
+and [the default-equivalence and speed checks](docs/performance-settings.ru.md).
+
 Run the tactical-policy and UCI regression tests on a 64-bit Unix build:
 
 ```
@@ -85,15 +110,21 @@ The GitHub Actions workflow builds a generic 64-bit Windows executable on each
 branch push and runs the UCI regression tests. Download the
 `stockfish-11-tactical-windows-x64` artifact from the successful run's Actions
 page. The archive contains the `.exe`, its SHA-256 checksum, the license and a
-snapshot of the corresponding source. The executable is a UCI engine, not a
-standalone graphical chess program.
+snapshot of the corresponding source, and the Russian settings and research
+guides in `docs/`. The executable is a UCI engine, not a standalone graphical
+chess program.
 
 To build the same executable locally with Visual Studio and CMake:
 
 ```
-cmake -S . -B build -A x64
+cmake -S . -B build -A x64 -DSTOCKFISH_BUILD_TESTS=ON
 cmake --build build --config Release --parallel
+build/Release/stockfish_tuning_test.exe
+build/Release/stockfish_policy_test.exe
 python tests/tactical_uci_test.py build/Release/stockfish.exe
+python tests/engine_settings_test.py build/Release/stockfish.exe
+python tests/tuning_uci_test.py build/Release/stockfish.exe
+python tools/export_uci_options.py build/Release/stockfish.exe docs/engine-options.ru.md --check
 ```
 
 

@@ -27,6 +27,7 @@
 #include <thread>
 #include <vector>
 
+#include "engine_settings.h"
 #include "material.h"
 #include "movepick.h"
 #include "pawns.h"
@@ -68,7 +69,7 @@ public:
 
   Position rootPos;
   Color rootSide = WHITE; // Stable while rootPos is being searched and modified
-  bool superDepth = false; // Snapshot of the UCI option for this search
+  EngineSettings settings; // Immutable snapshot of UCI parameters for this search
   Search::RootMoves rootMoves;
   Depth rootDepth, completedDepth;
   CounterMoveHistory counterMoves;

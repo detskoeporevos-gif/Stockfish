@@ -29,6 +29,7 @@
 #include "material.h"
 #include "pawns.h"
 #include "thread.h"
+#include "uci.h"
 
 namespace Trace {
 
@@ -73,82 +74,15 @@ using namespace Trace;
 
 namespace {
 
-  // Threshold for lazy and space evaluation
-  constexpr Value LazyThreshold  = Value(1400);
-  constexpr Value SpaceThreshold = Value(12222);
-
-  // KingAttackWeights[PieceType] contains king attack weights by piece type
-  constexpr int KingAttackWeights[PIECE_TYPE_NB] = { 0, 0, 81, 52, 44, 10 };
-
-  // Penalties for enemy's safe checks
-  constexpr int QueenSafeCheck  = 780;
-  constexpr int RookSafeCheck   = 1080;
-  constexpr int BishopSafeCheck = 635;
-  constexpr int KnightSafeCheck = 790;
-
-#define S(mg, eg) make_score(mg, eg)
-
-  // MobilityBonus[PieceType-2][attacked] contains bonuses for middle and end game,
-  // indexed by piece type and number of attacked squares in the mobility area.
-  constexpr Score MobilityBonus[][32] = {
-    { S(-62,-81), S(-53,-56), S(-12,-30), S( -4,-14), S(  3,  8), S( 13, 15), // Knights
-      S( 22, 23), S( 28, 27), S( 33, 33) },
-    { S(-48,-59), S(-20,-23), S( 16, -3), S( 26, 13), S( 38, 24), S( 51, 42), // Bishops
-      S( 55, 54), S( 63, 57), S( 63, 65), S( 68, 73), S( 81, 78), S( 81, 86),
-      S( 91, 88), S( 98, 97) },
-    { S(-58,-76), S(-27,-18), S(-15, 28), S(-10, 55), S( -5, 69), S( -2, 82), // Rooks
-      S(  9,112), S( 16,118), S( 30,132), S( 29,142), S( 32,155), S( 38,165),
-      S( 46,166), S( 48,169), S( 58,171) },
-    { S(-39,-36), S(-21,-15), S(  3,  8), S(  3, 18), S( 14, 34), S( 22, 54), // Queens
-      S( 28, 61), S( 41, 73), S( 43, 79), S( 48, 92), S( 56, 94), S( 60,104),
-      S( 60,113), S( 66,120), S( 67,123), S( 70,126), S( 71,133), S( 73,136),
-      S( 79,140), S( 88,143), S( 88,148), S( 99,166), S(102,170), S(102,175),
-      S(106,184), S(109,191), S(113,206), S(116,212) }
-  };
-
-  // RookOnFile[semiopen/open] contains bonuses for each rook when there is
-  // no (friendly) pawn on the rook file.
-  constexpr Score RookOnFile[] = { S(21, 4), S(47, 25) };
-
-  // ThreatByMinor/ByRook[attacked PieceType] contains bonuses according to
-  // which piece type attacks which one. Attacks on lesser pieces which are
-  // pawn-defended are not considered.
-  constexpr Score ThreatByMinor[PIECE_TYPE_NB] = {
-    S(0, 0), S(6, 32), S(59, 41), S(79, 56), S(90, 119), S(79, 161)
-  };
-
-  constexpr Score ThreatByRook[PIECE_TYPE_NB] = {
-    S(0, 0), S(3, 44), S(38, 71), S(38, 61), S(0, 38), S(51, 38)
-  };
-
-  // PassedRank[Rank] contains a bonus according to the rank of a passed pawn
-  constexpr Score PassedRank[RANK_NB] = {
-    S(0, 0), S(10, 28), S(17, 33), S(15, 41), S(62, 72), S(168, 177), S(276, 260)
-  };
-
-  // Assorted bonuses and penalties
-  constexpr Score BishopPawns        = S(  3,  7);
-  constexpr Score CorneredBishop     = S( 50, 50);
-  constexpr Score FlankAttacks       = S(  8,  0);
-  constexpr Score Hanging            = S( 69, 36);
-  constexpr Score KingProtector      = S(  7,  8);
-  constexpr Score KnightOnQueen      = S( 16, 12);
-  constexpr Score LongDiagonalBishop = S( 45,  0);
-  constexpr Score MinorBehindPawn    = S( 18,  3);
-  constexpr Score Outpost            = S( 30, 21);
-  constexpr Score PassedFile         = S( 11,  8);
-  constexpr Score PawnlessFlank      = S( 17, 95);
-  constexpr Score RestrictedPiece    = S(  7,  7);
-  constexpr Score ReachableOutpost   = S( 32, 10);
-  constexpr Score RookOnQueenFile    = S(  7,  6);
-  constexpr Score SliderOnQueen      = S( 59, 18);
-  constexpr Score ThreatByKing       = S( 24, 89);
-  constexpr Score ThreatByPawnPush   = S( 48, 39);
-  constexpr Score ThreatBySafePawn   = S(173, 94);
-  constexpr Score TrappedRook        = S( 52, 10);
-  constexpr Score WeakQueen          = S( 49, 15);
-
-#undef S
+  // Apply user weights after probing raw cached terms. At 100% return the
+  // original packed score exactly, retaining the previous default behaviour.
+  Score weighted(Score score, int percent) {
+    if (percent == 100)
+        return score;
+    int mg = clamp(int(mg_value(score)) * percent / 100, -16000, 16000);
+    int eg = clamp(int(eg_value(score)) * percent / 100, -16000, 16000);
+    return make_score(mg, eg);
+  }
 
   // Evaluation class computes and stores attacks tables and other working data
   template<Tracing T>
@@ -156,7 +90,8 @@ namespace {
 
   public:
     Evaluation() = delete;
-    Evaluation(const Position& p, Color root) : pos(p), rootSide(root) {}
+    Evaluation(const Position& p, Color root, const EngineSettings& s)
+      : pos(p), rootSide(root), settings(s) {}
     Evaluation& operator=(const Evaluation&) = delete;
     Value value();
 
@@ -172,6 +107,7 @@ namespace {
 
     const Position& pos;
     const Color rootSide;
+    const EngineSettings& settings;
     Material::Entry* me;
     Pawns::Entry* pe;
     Bitboard mobilityArea[COLOR_NB];
@@ -196,8 +132,7 @@ namespace {
 
     // kingAttackersWeight[color] is the sum of the "weights" of the pieces of
     // the given color which attack a square in the kingRing of the enemy king.
-    // The weights of the individual piece types are given by the elements in
-    // the KingAttackWeights array.
+    // The weights of the individual piece types come from the search snapshot.
     int kingAttackersWeight[COLOR_NB];
 
     // kingAttacksCount[color] is the number of attacks by the given color to
@@ -281,30 +216,30 @@ namespace {
         if (b & kingRing[Them])
         {
             kingAttackersCount[Us]++;
-            kingAttackersWeight[Us] += KingAttackWeights[Pt];
+            kingAttackersWeight[Us] += settings.kingAttackWeights[Pt];
             kingAttacksCount[Us] += popcount(b & attackedBy[Them][KING]);
         }
 
         int mob = popcount(b & mobilityArea[Us]);
 
-        mobility[Us] += MobilityBonus[Pt - 2][mob];
+        mobility[Us] += settings.mobilityBonus[Pt - 2][mob];
 
         if (Pt == BISHOP || Pt == KNIGHT)
         {
             // Bonus if piece is on an outpost square or can reach one
             bb = OutpostRanks & attackedBy[Us][PAWN] & ~pe->pawn_attacks_span(Them);
             if (bb & s)
-                score += Outpost * (Pt == KNIGHT ? 2 : 1);
+                score += settings.outpost * (Pt == KNIGHT ? settings.knightOutpostFactor : 1);
 
             else if (Pt == KNIGHT && bb & b & ~pos.pieces(Us))
-                score += ReachableOutpost;
+                score += settings.reachableOutpost;
 
             // Knight and Bishop bonus for being right behind a pawn
             if (shift<Down>(pos.pieces(PAWN)) & s)
-                score += MinorBehindPawn;
+                score += settings.minorBehindPawn;
 
             // Penalty if the piece is far from the king
-            score -= KingProtector * distance(s, pos.square<KING>(Us));
+            score -= settings.kingProtector * distance(s, pos.square<KING>(Us));
 
             if (Pt == BISHOP)
             {
@@ -312,12 +247,12 @@ namespace {
                 // bishop, bigger when the center files are blocked with pawns.
                 Bitboard blocked = pos.pieces(Us, PAWN) & shift<Down>(pos.pieces());
 
-                score -= BishopPawns * pos.pawns_on_same_color_squares(Us, s)
-                                     * (1 + popcount(blocked & CenterFiles));
+                score -= settings.bishopPawns * pos.pawns_on_same_color_squares(Us, s)
+                                     * (settings.bishopBlockedBase + settings.bishopBlockedFactor * popcount(blocked & CenterFiles));
 
                 // Bonus for bishop on a long diagonal which can "see" both center squares
                 if (more_than_one(attacks_bb<BISHOP>(s, pos.pieces(PAWN)) & Center))
-                    score += LongDiagonalBishop;
+                    score += settings.longDiagonalBishop;
 
                 // An important Chess960 pattern: a cornered bishop blocked by a friendly
                 // pawn diagonally in front of it is a very serious problem, especially
@@ -327,9 +262,9 @@ namespace {
                 {
                     Direction d = pawn_push(Us) + (file_of(s) == FILE_A ? EAST : WEST);
                     if (pos.piece_on(s + d) == make_piece(Us, PAWN))
-                        score -= !pos.empty(s + d + pawn_push(Us))                ? CorneredBishop * 4
-                                : pos.piece_on(s + d + d) == make_piece(Us, PAWN) ? CorneredBishop * 2
-                                                                                  : CorneredBishop;
+                        score -= !pos.empty(s + d + pawn_push(Us))                ? settings.corneredBishop * settings.corneredBlocked
+                                : pos.piece_on(s + d + d) == make_piece(Us, PAWN) ? settings.corneredBishop * settings.corneredDoublePawn
+                                                                                  : settings.corneredBishop;
                 }
             }
         }
@@ -338,18 +273,18 @@ namespace {
         {
             // Bonus for rook on the same file as a queen
             if (file_bb(s) & pos.pieces(QUEEN))
-                score += RookOnQueenFile;
+                score += settings.rookOnQueenFile;
 
             // Bonus for rook on an open or semi-open file
             if (pos.is_on_semiopen_file(Us, s))
-                score += RookOnFile[pos.is_on_semiopen_file(Them, s)];
+                score += settings.rookOnFile[pos.is_on_semiopen_file(Them, s)];
 
             // Penalty when trapped by the king, even more if the king cannot castle
             else if (mob <= 3)
             {
                 File kf = file_of(pos.square<KING>(Us));
                 if ((kf < FILE_E) == (file_of(s) < kf))
-                    score -= TrappedRook * (1 + !pos.castling_rights(Us));
+                    score -= settings.trappedRook * (1 + settings.trappedRookNoCastle * !pos.castling_rights(Us));
             }
         }
 
@@ -358,9 +293,10 @@ namespace {
             // Penalty if any relative pin or discovered attack against the queen
             Bitboard queenPinners;
             if (pos.slider_blockers(pos.pieces(Them, ROOK, BISHOP), s, queenPinners))
-                score -= WeakQueen;
+                score -= settings.weakQueen;
         }
     }
+    score = weighted(score, settings.pieceActivityWeight);
     if (T)
         Trace::add(Pt, Us, score);
 
@@ -400,7 +336,7 @@ namespace {
     rookChecks = b1 & safe & attackedBy[Them][ROOK];
 
     if (rookChecks)
-        kingDanger += RookSafeCheck;
+        kingDanger += settings.safeCheckWeights[ROOK];
     else
         unsafeChecks |= b1 & attackedBy[Them][ROOK];
 
@@ -413,7 +349,7 @@ namespace {
                  & ~rookChecks;
 
     if (queenChecks)
-        kingDanger += QueenSafeCheck;
+        kingDanger += settings.safeCheckWeights[QUEEN];
 
     // Enemy bishops checks: we count them only if they are from squares from
     // which we can't give a queen check, because queen checks are more valuable.
@@ -423,7 +359,7 @@ namespace {
                   & ~queenChecks;
 
     if (bishopChecks)
-        kingDanger += BishopSafeCheck;
+        kingDanger += settings.safeCheckWeights[BISHOP];
     else
         unsafeChecks |= b2 & attackedBy[Them][BISHOP];
 
@@ -431,7 +367,7 @@ namespace {
     knightChecks = pos.attacks_from<KNIGHT>(ksq) & attackedBy[Them][KNIGHT];
 
     if (knightChecks & safe)
-        kingDanger += KnightSafeCheck;
+        kingDanger += settings.safeCheckWeights[KNIGHT];
     else
         unsafeChecks |= knightChecks;
 
@@ -445,29 +381,46 @@ namespace {
     int kingFlankDefense = popcount(b3);
 
     kingDanger +=        kingAttackersCount[Them] * kingAttackersWeight[Them]
-                 + 185 * popcount(kingRing[Us] & weak)
-                 + 148 * popcount(unsafeChecks)
-                 +  98 * popcount(pos.blockers_for_king(Us))
-                 +  69 * kingAttacksCount[Them]
-                 +   3 * kingFlankAttack * kingFlankAttack / 8
-                 +       mg_value(mobility[Them] - mobility[Us])
-                 - 873 * !pos.count<QUEEN>(Them)
-                 - 100 * bool(attackedBy[Us][KNIGHT] & attackedBy[Us][KING])
-                 -   6 * mg_value(score) / 8
-                 -   4 * kingFlankDefense
-                 +  37;
+                 + settings.kingWeakRing * popcount(kingRing[Us] & weak)
+                 + settings.kingUnsafeChecks * popcount(unsafeChecks)
+                 + settings.kingBlockers * popcount(pos.blockers_for_king(Us))
+                 + settings.kingContactAttacks * kingAttacksCount[Them]
+                 + settings.kingFlankAttack * kingFlankAttack * kingFlankAttack / settings.kingFlankDivisor
+                 + settings.kingMobilityPercent * mg_value(mobility[Them] - mobility[Us]) / 100
+                 - settings.kingNoQueen * !pos.count<QUEEN>(Them)
+                 - settings.kingKnightDefense * bool(attackedBy[Us][KNIGHT] & attackedBy[Us][KING])
+                 - settings.kingShelterFactor * mg_value(score) / settings.kingShelterDivisor
+                 - settings.kingFlankDefense * kingFlankDefense
+                 + settings.kingDangerBase;
 
     // Transform the kingDanger units into a Score, and subtract it from the evaluation
-    if (kingDanger > 100)
-        score -= make_score(kingDanger * kingDanger / 3200, kingDanger / 16);
+    if (kingDanger > settings.kingDangerThreshold)
+    {
+        // Wide arithmetic avoids overflow with aggressive user-set weights.
+        // Retain fast constant divisions for the default, hot evaluation path.
+        int64_t squaredDanger = int64_t(kingDanger) * kingDanger;
+        int mgDanger = int(settings.kingDangerMgDivisor == 3200
+                           ? squaredDanger / 3200 : squaredDanger / settings.kingDangerMgDivisor);
+        int egDanger = settings.kingDangerEgDivisor == 16
+                     ? kingDanger / 16 : kingDanger / settings.kingDangerEgDivisor;
+        if (mgDanger > 16000 || egDanger > 16000)
+        {
+            // Saturate extreme customized settings, but preserve the old result
+            // even in unusual positions when all king parameters are default.
+            if (settings.customizedEvaluation)
+                mgDanger = std::min(mgDanger, 16000), egDanger = std::min(egDanger, 16000);
+        }
+        score -= make_score(mgDanger, egDanger);
+    }
 
     // Penalty when our king is on a pawnless flank
     if (!(pos.pieces(PAWN) & KingFlank[file_of(ksq)]))
-        score -= PawnlessFlank;
+        score -= settings.pawnlessFlank;
 
     // Penalty if king flank is under attack, potentially moving toward the king
-    score -= FlankAttacks * kingFlankAttack;
+    score -= settings.flankAttacks * kingFlankAttack;
 
+    score = weighted(score, settings.kingSafetyWeight);
     if (T)
         Trace::add(KING, Us, score);
 
@@ -506,18 +459,18 @@ namespace {
     {
         b = (defended | weak) & (attackedBy[Us][KNIGHT] | attackedBy[Us][BISHOP]);
         while (b)
-            score += ThreatByMinor[type_of(pos.piece_on(pop_lsb(&b)))];
+            score += settings.threatMinor[type_of(pos.piece_on(pop_lsb(&b)))];
 
         b = weak & attackedBy[Us][ROOK];
         while (b)
-            score += ThreatByRook[type_of(pos.piece_on(pop_lsb(&b)))];
+            score += settings.threatRook[type_of(pos.piece_on(pop_lsb(&b)))];
 
         if (weak & attackedBy[Us][KING])
-            score += ThreatByKing;
+            score += settings.threatByKing;
 
         b =  ~attackedBy[Them][ALL_PIECES]
            | (nonPawnEnemies & attackedBy2[Us]);
-        score += Hanging * popcount(weak & b);
+        score += settings.hanging * popcount(weak & b);
     }
 
     // Bonus for restricting their piece moves
@@ -525,7 +478,7 @@ namespace {
        & ~stronglyProtected
        &  attackedBy[Us][ALL_PIECES];
 
-    score += RestrictedPiece * popcount(b);
+    score += settings.restrictedPiece * popcount(b);
 
     // Protected or unattacked squares
     safe = ~attackedBy[Them][ALL_PIECES] | attackedBy[Us][ALL_PIECES];
@@ -533,7 +486,7 @@ namespace {
     // Bonus for attacking enemy pieces with our relatively safe pawns
     b = pos.pieces(Us, PAWN) & safe;
     b = pawn_attacks_bb<Us>(b) & nonPawnEnemies;
-    score += ThreatBySafePawn * popcount(b);
+    score += settings.threatBySafePawn * popcount(b);
 
     // Find squares where our pawns can push on the next move
     b  = shift<Up>(pos.pieces(Us, PAWN)) & ~pos.pieces();
@@ -544,7 +497,7 @@ namespace {
 
     // Bonus for safe pawn threats on the next move
     b = pawn_attacks_bb<Us>(b) & nonPawnEnemies;
-    score += ThreatByPawnPush * popcount(b);
+    score += settings.threatByPawnPush * popcount(b);
 
     // Bonus for threats on the next moves against enemy queen
     if (pos.count<QUEEN>(Them) == 1)
@@ -554,14 +507,15 @@ namespace {
 
         b = attackedBy[Us][KNIGHT] & pos.attacks_from<KNIGHT>(s);
 
-        score += KnightOnQueen * popcount(b & safe);
+        score += settings.knightOnQueen * popcount(b & safe);
 
         b =  (attackedBy[Us][BISHOP] & pos.attacks_from<BISHOP>(s))
            | (attackedBy[Us][ROOK  ] & pos.attacks_from<ROOK  >(s));
 
-        score += SliderOnQueen * popcount(b & safe & attackedBy2[Us]);
+        score += settings.sliderOnQueen * popcount(b & safe & attackedBy2[Us]);
     }
 
+    score = weighted(score, settings.threatsWeight);
     if (T)
         Trace::add(THREAT, Us, score);
 
@@ -578,7 +532,7 @@ namespace {
     constexpr Direction Up   = pawn_push(Us);
 
     auto king_proximity = [&](Color c, Square s) {
-      return std::min(distance(pos.square<KING>(c), s), 5);
+      return std::min(distance(pos.square<KING>(c), s), settings.passedKingMax);
     };
 
     Bitboard b, bb, squaresToQueen, unsafeSquares;
@@ -594,20 +548,20 @@ namespace {
 
         int r = relative_rank(Us, s);
 
-        Score bonus = PassedRank[r];
+        Score bonus = settings.passedRank[r];
 
-        if (r > RANK_3)
+        if (r > settings.passedAdvancedRank)
         {
-            int w = 5 * r - 13;
+            int w = settings.passedRankSlope * r - settings.passedRankOffset;
             Square blockSq = s + Up;
 
             // Adjust bonus based on the king's proximity
-            bonus += make_score(0, (  (king_proximity(Them, blockSq) * 19) / 4
-                                     - king_proximity(Us,   blockSq) *  2) * w);
+            bonus += make_score(0, (  (king_proximity(Them, blockSq) * settings.passedEnemyKing) / settings.passedEnemyKingDiv
+                                     - king_proximity(Us,   blockSq) * settings.passedOwnKing) * w);
 
             // If blockSq is not the queening square then consider also a second push
             if (r != RANK_7)
-                bonus -= make_score(0, king_proximity(Us, blockSq + Up) * w);
+                bonus -= make_score(0, king_proximity(Us, blockSq + Up) * settings.passedOwnSecond * w);
 
             // If the pawn is free to advance, then increase the bonus
             if (pos.empty(blockSq))
@@ -623,14 +577,14 @@ namespace {
                 // If there are no enemy attacks on passed pawn span, assign a big bonus.
                 // Otherwise assign a smaller bonus if the path to queen is not attacked
                 // and even smaller bonus if it is attacked but block square is not.
-                int k = !unsafeSquares                    ? 35 :
-                        !(unsafeSquares & squaresToQueen) ? 20 :
-                        !(unsafeSquares & blockSq)        ?  9 :
+                int k = !unsafeSquares                    ? settings.passedSafeSpan :
+                        !(unsafeSquares & squaresToQueen) ? settings.passedSafePath :
+                        !(unsafeSquares & blockSq)        ? settings.passedSafeBlock :
                                                              0 ;
 
                 // Assign a larger bonus if the block square is defended
                 if ((pos.pieces(Us) & bb) || (attackedBy[Us][ALL_PIECES] & blockSq))
-                    k += 5;
+                    k += settings.passedDefended;
 
                 bonus += make_score(k * w, k * w);
             }
@@ -640,11 +594,12 @@ namespace {
         // pawn push to become passed, or have a pawn in front of them.
         if (   !pos.pawn_passed(Us, s + Up)
             || (pos.pieces(PAWN) & (s + Up)))
-            bonus = bonus / 2;
+            bonus = bonus / settings.passedCandidateDiv;
 
-        score += bonus - PassedFile * map_to_queenside(file_of(s));
+        score += bonus - settings.passedFile * map_to_queenside(file_of(s));
     }
 
+    score = weighted(score, settings.passedPawnsWeight);
     if (T)
         Trace::add(PASSED, Us, score);
 
@@ -662,7 +617,7 @@ namespace {
   template<Tracing T> template<Color Us>
   Score Evaluation<T>::space() const {
 
-    if (pos.non_pawn_material() < SpaceThreshold)
+    if (pos.non_pawn_material() < settings.spaceThreshold)
         return SCORE_ZERO;
 
     constexpr Color Them     = (Us == WHITE ? BLACK : WHITE);
@@ -683,8 +638,9 @@ namespace {
 
     int bonus = popcount(safe) + popcount(behind & safe & ~attackedBy[Them][ALL_PIECES]);
     int weight = pos.count<ALL_PIECES>(Us) - 1;
-    Score score = make_score(bonus * weight * weight / 16, 0);
+    Score score = make_score(bonus * weight * weight / settings.spaceDivisor, 0);
 
+    score = weighted(score, settings.spaceWeight);
     if (T)
         Trace::add(SPACE, Us, score);
 
@@ -716,25 +672,26 @@ namespace {
                            && !pawnsOnBothFlanks;
 
     // Compute the initiative bonus for the attacking side
-    int complexity =   9 * pe->passed_count()
-                    + 11 * pos.count<PAWN>()
-                    +  9 * outflanking
-                    + 12 * infiltration
-                    + 21 * pawnsOnBothFlanks
-                    + 51 * !pos.non_pawn_material()
-                    - 43 * almostUnwinnable
-                    - 100 ;
+    int complexity =   settings.initiativePassed * pe->passed_count()
+                    + settings.initiativePawns * pos.count<PAWN>()
+                    + settings.initiativeOutflank * outflanking
+                    + settings.initiativeInfiltrate * infiltration
+                    + settings.initiativeFlanks * pawnsOnBothFlanks
+                    + settings.initiativePawnOnly * !pos.non_pawn_material()
+                    - settings.initiativeUnwinnable * almostUnwinnable
+                    - settings.initiativeBase ;
 
     // Now apply the bonus: note that we find the attacking side by extracting the
     // sign of the midgame or endgame values, and that we carefully cap the bonus
     // so that the midgame and endgame scores do not change sign after the bonus.
-    int u = ((mg > 0) - (mg < 0)) * std::max(std::min(complexity + 50, 0), -abs(mg));
+    int u = ((mg > 0) - (mg < 0)) * std::max(std::min(complexity + settings.initiativeMgOffset, 0), -abs(mg));
     int v = ((eg > 0) - (eg < 0)) * std::max(complexity, -abs(eg));
 
+    Score result = weighted(make_score(u, v), settings.initiativeWeight);
     if (T)
-        Trace::add(INITIATIVE, make_score(u, v));
+        Trace::add(INITIATIVE, result);
 
-    return make_score(u, v);
+    return result;
   }
 
 
@@ -747,15 +704,15 @@ namespace {
     int sf = me->scale_factor(pos, strongSide);
 
     // If scale is not already specific, scale down the endgame via general heuristics
-    if (sf == SCALE_FACTOR_NORMAL)
+    if (settings.useGenericScaling && sf == SCALE_FACTOR_NORMAL)
     {
         if (   pos.opposite_bishops()
             && pos.non_pawn_material() == 2 * BishopValueMg)
-            sf = 22 ;
+            sf = settings.scaleOppositeBishops ;
         else
-            sf = std::min(sf, 36 + (pos.opposite_bishops() ? 2 : 7) * pos.count<PAWN>(strongSide));
+            sf = std::min(sf, settings.scaleBase + (pos.opposite_bishops() ? settings.scaleOppositePawn : settings.scalePawn) * pos.count<PAWN>(strongSide));
 
-        sf = std::max(0, sf - (pos.rule50_count() - 12) / 4);
+        sf = std::max(0, sf - (pos.rule50_count() - settings.scaleRule50Offset) / settings.scaleRule50Divisor);
     }
 
     return ScaleFactor(sf);
@@ -783,20 +740,27 @@ namespace {
     // the position object (material + piece square tables) and the material
     // imbalance. Score is computed internally from the white point of view.
     // A root-relative style bonus favors the same asymmetries for either color.
-    // The material cache stores only the bonus magnitude, not the root player.
-    Score asymmetry = rootSide == WHITE ? me->asymmetry_bonus() : -me->asymmetry_bonus();
+    // The material cache stores only the matching pattern, not the bonus or root player.
+    Score asymmetry = rootSide == WHITE ?  me->asymmetry_bonus(settings.asymmetryBonus)
+                                        : -me->asymmetry_bonus(settings.asymmetryBonus);
     Score score = pos.psq_score() + me->imbalance() + asymmetry + pos.this_thread()->contempt;
     if (T)
         Trace::add(ASYMMETRY, asymmetry);
 
     // Probe the pawn hash table
     pe = Pawns::probe(pos);
-    score += pe->pawn_score(WHITE) - pe->pawn_score(BLACK);
+    Score pawnWhite = weighted(pe->pawn_score(WHITE), settings.pawnStructureWeight);
+    Score pawnBlack = weighted(pe->pawn_score(BLACK), settings.pawnStructureWeight);
+    score += pawnWhite - pawnBlack;
 
     // Early exit if score is high
     Value v = (mg_value(score) + eg_value(score)) / 2;
-    if (abs(v) > LazyThreshold + pos.non_pawn_material() / 64)
-       return pos.side_to_move() == WHITE ? v : -v;
+    if (settings.useLazyEval && abs(v) > settings.lazyThreshold + pos.non_pawn_material() / settings.lazyMaterialDivisor)
+    {
+        if (settings.customizedEvaluation)
+            v = Value(clamp(int(v), -int(VALUE_MATE_IN_MAX_PLY) + 1, int(VALUE_MATE_IN_MAX_PLY) - 1));
+        return pos.side_to_move() == WHITE ? v : -v;
+    }
 
     // Main evaluation begins here
 
@@ -809,7 +773,9 @@ namespace {
             + pieces<WHITE, ROOK  >() - pieces<BLACK, ROOK  >()
             + pieces<WHITE, QUEEN >() - pieces<BLACK, QUEEN >();
 
-    score += mobility[WHITE] - mobility[BLACK];
+    Score mobilityWhite = weighted(mobility[WHITE], settings.mobilityWeight);
+    Score mobilityBlack = weighted(mobility[BLACK], settings.mobilityWeight);
+    score += mobilityWhite - mobilityBlack;
 
     score +=  king<   WHITE>() - king<   BLACK>()
             + threats<WHITE>() - threats<BLACK>()
@@ -818,25 +784,30 @@ namespace {
 
     score += initiative(score);
 
-    // Interpolate between a middlegame and a (scaled by 'sf') endgame score
+    // Tuning and promotions can produce scores much larger than the original
+    // HCE terms. Widen before both phase and scale multiplication, preserving
+    // the original division order and rounding at the default settings.
     ScaleFactor sf = scale_factor(eg_value(score));
-    v =  mg_value(score) * int(me->game_phase())
-       + eg_value(score) * int(PHASE_MIDGAME - me->game_phase()) * sf / SCALE_FACTOR_NORMAL;
+    int64_t blended =  int64_t(mg_value(score)) * int(me->game_phase())
+                     + int64_t(eg_value(score)) * int(PHASE_MIDGAME - me->game_phase())
+                       * int(sf) / SCALE_FACTOR_NORMAL;
 
-    v /= PHASE_MIDGAME;
+    blended /= PHASE_MIDGAME;
 
     // In case of tracing add all remaining individual evaluation terms
     if (T)
     {
         Trace::add(MATERIAL, pos.psq_score());
         Trace::add(IMBALANCE, me->imbalance());
-        Trace::add(PAWN, pe->pawn_score(WHITE), pe->pawn_score(BLACK));
-        Trace::add(MOBILITY, mobility[WHITE], mobility[BLACK]);
+        Trace::add(PAWN, pawnWhite, pawnBlack);
+        Trace::add(MOBILITY, mobilityWhite, mobilityBlack);
         Trace::add(TOTAL, score);
     }
 
-    return  (pos.side_to_move() == WHITE ? v : -v) // Side to move point of view
-           + Eval::tempo(pos.game_ply());
+    blended = (pos.side_to_move() == WHITE ? blended : -blended) + Eval::tempo(pos.game_ply(), settings);
+    if (settings.customizedEvaluation)
+        blended = clamp(blended, int64_t(-VALUE_MATE_IN_MAX_PLY + 1), int64_t(VALUE_MATE_IN_MAX_PLY - 1));
+    return Value(blended);
   }
 
 } // namespace
@@ -846,7 +817,7 @@ namespace {
 /// evaluation of the position from the point of view of the side to move.
 
 Value Eval::evaluate(const Position& pos) {
-  return Evaluation<NO_TRACE>(pos, pos.this_thread()->rootSide).value();
+  return Evaluation<NO_TRACE>(pos, pos.this_thread()->rootSide, pos.this_thread()->settings).value();
 }
 
 
@@ -856,6 +827,9 @@ Value Eval::evaluate(const Position& pos) {
 
 std::string Eval::trace(const Position& pos) {
 
+  // A diagnostic evaluation is also safe if sent while the engine is thinking.
+  Threads.stop = true;
+  Threads.main()->wait_for_search_finished();
   if (pos.checkers())
       return "Total evaluation: none (in check)";
 
@@ -863,7 +837,11 @@ std::string Eval::trace(const Position& pos) {
 
   pos.this_thread()->contempt = SCORE_ZERO; // Reset any dynamic contempt
 
-  Value v = Evaluation<TRACE>(pos, pos.side_to_move()).value();
+  // Trace probes the same per-thread caches as search; install the current
+  // snapshot first so tuned pawn/material values cannot come from an old one.
+  pos.this_thread()->settings = UCI::current_settings();
+  const EngineSettings& settings = pos.this_thread()->settings;
+  Value v = Evaluation<TRACE>(pos, pos.side_to_move(), settings).value();
 
   v = pos.side_to_move() == WHITE ? v : -v; // Trace scores are from white's point of view
 

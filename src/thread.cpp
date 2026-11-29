@@ -205,6 +205,7 @@ void ThreadPool::start_thinking(Position& pos, StateListPtr& states,
   // we need to backup and later restore setupStates->back(). Note that setupStates
   // is shared by threads but is accessed in read-only mode.
   StateInfo tmp = setupStates->back();
+  const EngineSettings settings = UCI::current_settings();
 
   for (Thread* th : *this)
   {
@@ -212,7 +213,7 @@ void ThreadPool::start_thinking(Position& pos, StateListPtr& states,
       th->rootDepth = th->completedDepth = 0;
       th->rootMoves = rootMoves;
       th->rootSide = pos.side_to_move();
-      th->superDepth = bool(Options["SuperDepth"]);
+      th->settings = settings;
       th->rootPos.set(pos.fen(), pos.is_chess960(), &setupStates->back(), th);
   }
 
