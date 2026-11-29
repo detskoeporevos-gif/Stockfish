@@ -24,11 +24,27 @@
 #include "material.h"
 #include "thread.h"
 
-using namespace std;
-
 namespace {
 
   // Polynomial material imbalance parameters
+
+  constexpr int AsymmetryBonus = 50;
+
+  // Count only the unmatched pieces; this is independent of the player's color
+  // and can therefore be cached in the material hash table. The bonus is applied
+  // for the root player, rather than always favoring a particular material side.
+  int asymmetry_bonus(const Position& pos) {
+    int queens = pos.count<QUEEN>(WHITE) - pos.count<QUEEN>(BLACK);
+    int rooks = pos.count<ROOK>(WHITE) - pos.count<ROOK>(BLACK);
+    int minors = pos.count<KNIGHT>(WHITE) + pos.count<BISHOP>(WHITE)
+               - pos.count<KNIGHT>(BLACK) - pos.count<BISHOP>(BLACK);
+
+    bool queenForRookAndMinor = (queens == 1 || queens == -1)
+                             && rooks == -queens && minors == -queens;
+    bool rookForTwoMinors = queens == 0 && (rooks == 1 || rooks == -1)
+                         && minors == -2 * rooks;
+    return queenForRookAndMinor || rookForTwoMinors ? AsymmetryBonus : 0;
+  }
 
   constexpr int QuadraticOurs[][PIECE_TYPE_NB] = {
     //            OUR PIECES
@@ -125,6 +141,7 @@ Entry* probe(const Position& pos) {
 
   std::memset(e, 0, sizeof(Entry));
   e->key = key;
+  e->asymmetryBonus = uint8_t(asymmetry_bonus(pos));
   e->factor[WHITE] = e->factor[BLACK] = (uint8_t)SCALE_FACTOR_NORMAL;
 
   Value npm_w = pos.non_pawn_material(WHITE);

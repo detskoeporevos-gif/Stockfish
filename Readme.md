@@ -11,6 +11,65 @@ Read the documentation for your GUI of choice for information about how to use
 Stockfish with it.
 
 
+## Tactical-analysis variant
+
+This checkout is a modified Stockfish 11 HCE build (2026-11-29), not the
+unmodified official release. It reports `Stockfish 11 Tactical` over UCI.
+
+* Before game ply 44 (the start of move 23), child, parent and quiescence
+  futility pruning, ProbCut and SEE pruning are disabled. Move-count and
+  history-based shallow pruning are also disabled in this interval. The
+  position's **current** game ply is used inside the search, not just the
+  root position: a line that reaches ply 44 uses the normal rules again.
+  The fullmove number supplied in the FEN therefore matters.
+* In the same interval, a move with negative destination-square SEE is
+  searched without LMR; promotions, en passant and castling are protected
+  conservatively because the original SEE treats special moves as neutral.
+  SEE cannot identify all sacrifices, such as a move that exposes a different
+  piece. Razoring, null-move pruning, transposition cutoffs, quiescence move
+  selection and other selective search mechanisms still apply. This is not
+  an exhaustive search or a guarantee that a sacrifice is correct.
+* A 50-unit material style bonus favors the root player when the unmatched
+  material is queen versus rook plus minor, or rook versus two minors. This
+  is a subjective preference, not a claim about objective evaluation. It is
+  scaled normally by game phase and endgame factors. `eval` treats the side
+  to move as the root side for displaying the Asymmetry term.
+* The middlegame king-danger divisor is 3200; tempo is 40 before ply 44 and
+  28 afterwards. Piece values and piece-square tables are unchanged. MultiPV
+  defaults to 4 and Contempt to 24. Set `MultiPV` to 1 to search a single
+  line more deeply within a fixed time.
+
+The less selective search can be dramatically slower at a fixed depth; a
+higher nominal search depth from the unmodified engine is not directly
+comparable. The old official benchmark signature no longer applies. Routine
+signature and profile-build checks use `bench 16 1 6`, with the expected
+signature in `tests/bench_signature.txt`; an unqualified `bench` still uses
+the original depth 13 and can take much longer.
+
+Run the tactical-policy and UCI regression tests on a 64-bit Unix build:
+
+```
+./tests/tactical_style.sh
+```
+
+### Windows x64 executable
+
+The GitHub Actions workflow builds a generic 64-bit Windows executable on each
+branch push and runs the UCI regression tests. Download the
+`stockfish-11-tactical-windows-x64` artifact from the successful run's Actions
+page. The archive contains the `.exe`, its SHA-256 checksum, the license and a
+snapshot of the corresponding source. The executable is a UCI engine, not a
+standalone graphical chess program.
+
+To build the same executable locally with Visual Studio and CMake:
+
+```
+cmake -S . -B build -A x64
+cmake --build build --config Release --parallel
+python tests/tactical_uci_test.py build/Release/stockfish.exe
+```
+
+
 ## Files
 
 This distribution of Stockfish consists of the following files:
@@ -52,7 +111,7 @@ Currently, Stockfish has the following UCI options:
 
   * #### MultiPV
     Output the N best lines (principal variations, PVs) when searching.
-    Leave at 1 for best performance.
+    This variant defaults to 4; set it to 1 for best performance.
 
   * #### Skill Level
     Lower the Skill Level in order to make Stockfish play weaker (see also UCI_LimitStrength).

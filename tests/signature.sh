@@ -11,7 +11,9 @@ trap 'error ${LINENO}' ERR
 
 # obtain
 
-signature=`./stockfish bench 2>&1 | grep "Nodes searched  : " | awk '{print $4}'`
+# The tactical search visits many more nodes than stock Stockfish 11 at the
+# same depth. Use a shorter, deterministic benchmark for routine checks.
+signature=`./stockfish bench 16 1 6 2>&1 | grep "Nodes searched  : " | awk '{print $4}'`
 
 if [ $# -gt 0 ]; then
    # compare to given reference

@@ -32,8 +32,8 @@ endif
 PREFIX = /usr/local
 BINDIR = $(PREFIX)/bin
 
-### Built-in benchmark for pgo-builds
-PGOBENCH = ./$(EXE) bench
+### Built-in benchmark for pgo-builds (the tactical search needs less depth)
+PGOBENCH = ./$(EXE) bench 16 1 6
 
 ### Object files
 OBJS = benchmark.o bitbase.o bitboard.o endgame.o evaluate.o main.o \

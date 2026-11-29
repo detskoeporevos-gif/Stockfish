@@ -104,6 +104,9 @@ extern LimitsType Limits;
 void init();
 void clear();
 
+// Search scores also depend on the game ply and the root player's style bias.
+Key tt_key(const Position& pos);
+
 } // namespace Search
 
 #endif // #ifndef SEARCH_H_INCLUDED

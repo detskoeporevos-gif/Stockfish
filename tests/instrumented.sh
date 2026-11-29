@@ -67,10 +67,10 @@ esac
 # simple command line testing
 for args in "eval" \
             "go nodes 1000" \
-            "go depth 10" \
+            "go depth 8" \
             "go movetime 1000" \
             "go wtime 8000 btime 8000 winc 500 binc 500" \
-            "bench 128 $threads 10 default depth"
+            "bench 128 $threads 6 default depth"
 do
 
    echo "$prefix $exeprefix ./stockfish $args $postfix"
@@ -121,7 +121,7 @@ cat << EOF > syzygy.exp
  send "uci\n"
  send "setoption name SyzygyPath value ../tests/syzygy/\n"
  expect "info string Found 35 tablebases" {} timeout {exit 1}
- send "bench 128 1 10 default depth\n"
+ send "bench 128 1 6 default depth\n"
  send "quit\n"
  expect eof
 

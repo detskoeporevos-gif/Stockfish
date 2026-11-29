@@ -1,0 +1,64 @@
+name: Build Windows executable
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python for tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Configure native x64 build
+        run: cmake -S . -B build -A x64
+
+      - name: Build executable
+        run: cmake --build build --config Release --parallel 2
+
+      - name: Test UCI, perft and tactical search
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'build/Release/stockfish.exe'
+          if (-not (Test-Path $exe)) { throw "Executable not found: $exe" }
+          python tests/tactical_uci_test.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Prepare executable and source archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifact | Out-Null
+          Copy-Item build/Release/stockfish.exe artifact/stockfish-11-tactical-x64.exe
+          Copy-Item Readme.md, Copying.txt artifact/
+          git archive --format=zip --output=artifact/source.zip HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash artifact/stockfish-11-tactical-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  stockfish-11-tactical-x64.exe" | Set-Content -Encoding ascii artifact/SHA256SUMS.txt
+
+      - name: Upload Windows artifact
+        id: artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockfish-11-tactical-windows-x64
+          path: artifact/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Add download link to summary
+        shell: pwsh
+        run: |
+          "[Download Windows x64 build](${{ steps.artifact.outputs.artifact-url }})" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content artifact/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY

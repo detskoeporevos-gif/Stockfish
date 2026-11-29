@@ -47,9 +47,8 @@ before_build:
       $Utf8NoBomEncoding = New-Object System.Text.UTF8Encoding $False
       [System.IO.File]::WriteAllLines($MyPath, $t, $Utf8NoBomEncoding)
 
-      # Obtain bench reference from git log
-      $b = git log HEAD | sls "\b[Bb]ench[ :]+[0-9]{7}" | select -first 1
-      $bench = $b -match '\D+(\d+)' | % { $matches[1] }
+      # Reference for this modified engine's depth-6 tactical benchmark
+      $bench = (Get-Content "tests/bench_signature.txt").Trim()
       Write-Host "Reference bench:" $bench
       $g = "Visual Studio 15 2017"
       If (${env:PLATFORM} -eq 'x64') { $g = $g + ' Win64' }
@@ -61,7 +60,7 @@ build_script:
 
 before_test:
   - cd src/%CONFIGURATION%
-  - stockfish bench 2> out.txt >NUL
+  - stockfish bench 16 1 6 2> out.txt >NUL
   - ps: |
       # Verify bench number
       $s = (gc "./out.txt" | out-string)

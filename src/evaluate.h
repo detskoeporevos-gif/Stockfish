@@ -30,6 +30,11 @@ class Position;
 namespace Eval {
 
 constexpr Value Tempo = Value(28); // Must be visible to search
+constexpr Value OpeningTempo = Value(40);
+
+constexpr Value tempo(int gamePly) {
+  return gamePly < TACTICAL_OPENING_PLIES ? OpeningTempo : Tempo;
+}
 
 std::string trace(const Position& pos);
 

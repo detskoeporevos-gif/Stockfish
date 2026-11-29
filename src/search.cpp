@@ -31,6 +31,7 @@
 #include "movepick.h"
 #include "position.h"
 #include "search.h"
+#include "search_policy.h"
 #include "thread.h"
 #include "timeman.h"
 #include "tt.h"
@@ -63,6 +64,25 @@ namespace {
 
   constexpr uint64_t ttHitAverageWindow     = 4096;
   constexpr uint64_t ttHitAverageResolution = 1024;
+
+  // Search results depend on absolute opening ply and on the root player.
+  // Keep their TT entries separate even for the same board position.
+  Key EarlyGamePlyKeys[TACTICAL_OPENING_PLIES];
+  Key BlackRootKey;
+
+  Key search_context_key(Key key, int gamePly, Color rootSide) {
+    assert(gamePly >= 0);
+    if (gamePly < TACTICAL_OPENING_PLIES)
+        key ^= EarlyGamePlyKeys[gamePly];
+    if (rootSide == BLACK)
+        key ^= BlackRootKey;
+    return key;
+  }
+
+  Key tt_key_after(const Position& pos, Move move) {
+    return search_context_key(pos.key_after(move), pos.game_ply() + 1,
+                              pos.this_thread()->rootSide);
+  }
 
   // Razor and futility margins
   constexpr int RazorMargin = 531;
@@ -189,9 +209,19 @@ namespace {
 } // namespace
 
 
+Key Search::tt_key(const Position& pos) {
+  return search_context_key(pos.key(), pos.game_ply(), pos.this_thread()->rootSide);
+}
+
+
 /// Search::init() is called at startup to initialize various lookup tables
 
 void Search::init() {
+
+  PRNG rng(0x9E3779B97F4A7C15ULL);
+  for (Key& key : EarlyGamePlyKeys)
+      key = rng.rand<Key>();
+  BlackRootKey = rng.rand<Key>();
 
   for (int i = 1; i < MAX_MOVES; ++i)
       Reductions[i] = int((24.8 + std::log(Threads.size()) / 2) * std::log(i));
@@ -596,6 +626,7 @@ namespace {
 
     constexpr bool PvNode = NT == PV;
     const bool rootNode = PvNode && ss->ply == 0;
+    const bool useMaterialPruning = material_pruning_enabled(pos);
 
     // Check if we have an upcoming move which draws by repetition, or
     // if the opponent had an alternative move earlier to this position.
@@ -689,7 +720,7 @@ namespace {
     // search to overwrite a previous full search TT value, so we use a different
     // position key in case of an excluded move.
     excludedMove = ss->excludedMove;
-    posKey = pos.key() ^ Key(excludedMove << 16); // Isn't a very good hash
+    posKey = Search::tt_key(pos) ^ Key(excludedMove << 16); // Isn't a very good hash
     tte = TT.probe(posKey, ttHit);
     ttValue = ttHit ? value_from_tt(tte->value(), ss->ply, pos.rule50_count()) : VALUE_NONE;
     ttMove =  rootNode ? thisThread->rootMoves[thisThread->pvIdx].pv[0]
@@ -814,7 +845,7 @@ namespace {
             ss->staticEval = eval = evaluate(pos) + bonus;
         }
         else
-            ss->staticEval = eval = -(ss-1)->staticEval + 2 * Eval::Tempo;
+            ss->staticEval = eval = -(ss-1)->staticEval + 2 * Eval::tempo(pos.game_ply());
 
         tte->save(posKey, VALUE_NONE, ttPv, BOUND_NONE, DEPTH_NONE, MOVE_NONE, eval);
     }
@@ -829,7 +860,8 @@ namespace {
               || (ss-4)->staticEval == VALUE_NONE) : ss->staticEval >= (ss-2)->staticEval;
 
     // Step 8. Futility pruning: child node (~50 Elo)
-    if (   !PvNode
+    if (    useMaterialPruning
+        && !PvNode
         &&  depth < 6
         &&  eval - futility_margin(depth, improving) >= beta
         &&  eval < VALUE_KNOWN_WIN) // Do not return unproven wins
@@ -888,7 +920,8 @@ namespace {
     // Step 10. ProbCut (~10 Elo)
     // If we have a good enough capture and a reduced search returns a value
     // much above beta, we can (almost) safely prune the previous move.
-    if (   !PvNode
+    if (    useMaterialPruning
+        && !PvNode
         &&  depth >= 5
         &&  abs(beta) < VALUE_MATE_IN_MAX_PLY)
     {
@@ -993,8 +1026,10 @@ moves_loop: // When in check, search starts from here
       // Calculate new depth for this move
       newDepth = depth - 1;
 
-      // Step 13. Pruning at shallow depth (~200 Elo)
-      if (  !rootNode
+      // Step 13. Pruning at shallow depth (~200 Elo). In the opening, also
+      // keep history and move-count pruning from discarding quiet sacrifices.
+      if (    useMaterialPruning
+          && !rootNode
           && pos.non_pawn_material(us)
           && bestValue > VALUE_MATED_IN_MAX_PLY)
       {
@@ -1093,7 +1128,7 @@ moves_loop: // When in check, search starts from here
       newDepth += extension;
 
       // Speculative prefetch as early as possible
-      prefetch(TT.first_entry(pos.key_after(move)));
+      prefetch(TT.first_entry(tt_key_after(pos, move)));
 
       // Check for legality just before making the move
       if (!rootNode && !pos.legal(move))
@@ -1108,6 +1143,13 @@ moves_loop: // When in check, search starts from here
                                                                 [captureOrPromotion]
                                                                 [movedPiece]
                                                                 [to_sq(move)];
+
+      // SEE must be queried before making the move, while its source square
+      // still contains the moving piece. Keep losing and special moves at full
+      // depth in the opening; SEE does not detect every possible sacrifice.
+      const bool preserveTacticalMove = depth >= 3
+                                    && moveCount > 1 + rootNode + (rootNode && bestValue < alpha)
+                                    && preserve_tactical_move(pos, move);
 
       // Step 15. Make the move
       pos.do_move(move, st, givesCheck);
@@ -1189,6 +1231,9 @@ moves_loop: // When in check, search starts from here
           // Increase reduction for captures/promotions if late move and at low depth
           else if (depth < 8 && moveCount > 2)
               r++;
+
+          if (preserveTacticalMove)
+              r = 0;
 
           Depth d = clamp(newDepth - r, 1, newDepth);
 
@@ -1373,6 +1418,15 @@ moves_loop: // When in check, search starts from here
     }
 
     Thread* thisThread = pos.this_thread();
+    const bool useMaterialPruning = material_pruning_enabled(pos);
+
+    // Less aggressive quiescence can be large. Check time and stop requests
+    // here as well as in the main search so long tactical lines remain bounded.
+    if (thisThread == Threads.main())
+        static_cast<MainThread*>(thisThread)->check_time();
+    if (Threads.stop.load(std::memory_order_relaxed))
+        return VALUE_ZERO;
+
     (ss+1)->ply = ss->ply + 1;
     bestMove = MOVE_NONE;
     inCheck = pos.checkers();
@@ -1391,7 +1445,7 @@ moves_loop: // When in check, search starts from here
     ttDepth = inCheck || depth >= DEPTH_QS_CHECKS ? DEPTH_QS_CHECKS
                                                   : DEPTH_QS_NO_CHECKS;
     // Transposition table lookup
-    posKey = pos.key();
+    posKey = Search::tt_key(pos);
     tte = TT.probe(posKey, ttHit);
     ttValue = ttHit ? value_from_tt(tte->value(), ss->ply, pos.rule50_count()) : VALUE_NONE;
     ttMove = ttHit ? tte->move() : MOVE_NONE;
@@ -1427,7 +1481,7 @@ moves_loop: // When in check, search starts from here
         else
             ss->staticEval = bestValue =
             (ss-1)->currentMove != MOVE_NULL ? evaluate(pos)
-                                             : -(ss-1)->staticEval + 2 * Eval::Tempo;
+                                             : -(ss-1)->staticEval + 2 * Eval::tempo(pos.game_ply());
 
         // Stand pat. Return immediately if static value is at least beta
         if (bestValue >= beta)
@@ -1469,7 +1523,8 @@ moves_loop: // When in check, search starts from here
       moveCount++;
 
       // Futility pruning
-      if (   !inCheck
+      if (    useMaterialPruning
+          && !inCheck
           && !givesCheck
           &&  futilityBase > -VALUE_KNOWN_WIN
           && !pos.advanced_pawn_push(move))
@@ -1498,11 +1553,11 @@ moves_loop: // When in check, search starts from here
                        && !pos.capture(move);
 
       // Don't search moves with negative SEE values
-      if (  (!inCheck || evasionPrunable) && !pos.see_ge(move))
+      if (useMaterialPruning && (!inCheck || evasionPrunable) && !pos.see_ge(move))
           continue;
 
       // Speculative prefetch as early as possible
-      prefetch(TT.first_entry(pos.key_after(move)));
+      prefetch(TT.first_entry(tt_key_after(pos, move)));
 
       // Check for legality just before making the move
       if (!pos.legal(move))
@@ -1521,6 +1576,9 @@ moves_loop: // When in check, search starts from here
       pos.do_move(move, st, givesCheck);
       value = -qsearch<NT>(pos, ss+1, -beta, -alpha, depth - 1);
       pos.undo_move(move);
+
+      if (Threads.stop.load(std::memory_order_relaxed))
+          return VALUE_ZERO;
 
       assert(value > -VALUE_INFINITE && value < VALUE_INFINITE);
 
@@ -1816,7 +1874,7 @@ bool RootMove::extract_ponder_from_tt(Position& pos) {
         return false;
 
     pos.do_move(pv[0], st);
-    TTEntry* tte = TT.probe(pos.key(), ttHit);
+    TTEntry* tte = TT.probe(Search::tt_key(pos), ttHit);
 
     if (ttHit)
     {
