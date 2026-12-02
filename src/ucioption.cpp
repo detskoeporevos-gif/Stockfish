@@ -56,6 +56,10 @@ namespace UCI {
 namespace {
 
 const char* const SettingsHeader = "# Stockfish 11 Tactical settings v1";
+// Saved snapshots omit unchanged hidden options; this marker makes loading
+// them restore hidden factory defaults first. Ordinary partial and legacy
+// profiles without the marker still affect only the listed entries.
+const char* const HiddenDefaultsMarker = "# Stockfish 11 Tactical implicit hidden defaults v1";
 bool loadingSettings = false;
 bool pendingSearchClear = false;
 uint64_t tuningRevision = 1;
@@ -81,6 +85,38 @@ void clear_after_parameter_change() {
 
 bool same_name(const string& a, const string& b) {
   return !CaseInsensitiveLess()(a, b) && !CaseInsensitiveLess()(b, a);
+}
+
+// Keep the usual UCI controls and the 41 fields of the original Hyper-Tal
+// profile visible. Older fine-grained parameters remain in Options so legacy
+// profiles can still be validated, loaded and saved without data loss.
+bool publicly_visible(const string& name) {
+  static const std::set<string, CaseInsensitiveLess> visible = {
+    "Debug Log File", "Contempt", "Analysis Contempt", "Threads", "Hash",
+    "Clear Hash", "Ponder", "MultiPV", "SuperDepth", "Skill Level",
+    "Move Overhead", "Minimum Thinking Time", "Slow Mover", "nodestime",
+    "UCI_Chess960", "UCI_AnalyseMode", "UCI_LimitStrength", "UCI_Elo",
+    "SyzygyPath", "SyzygyProbeDepth", "Syzygy50MoveRule", "SyzygyProbeLimit",
+    "Settings File", "Save Settings", "Load Settings",
+    "Tactical Opening Moves", "Opening Futility", "Opening ProbCut",
+    "Opening SEE Pruning", "Opening Move Pruning", "Tactical LMR Percent",
+    "Search Futility", "Search ProbCut", "Search SEE Pruning",
+    "Search Move Count Pruning", "Search Countermove Pruning", "Search LMR",
+    "Search LMR Percent", "Search Razoring", "Search Quiescence Checks",
+    "Search Check Extension", "Search Null Move", "SuperDepth Extra Reduction",
+    "Eval Lazy", "Pawn Structure Weight", "Piece Activity Weight", "Mobility Weight",
+    "Threats Weight", "Space Weight", "King Safety Weight", "King Danger MG Divisor",
+    "King Danger No Queen", "King Danger Weak Ring", "King Danger Unsafe Checks",
+    "King Attack Knight", "King Attack Bishop", "King Attack Rook", "King Attack Queen",
+    "Asymmetry Bonus", "Opening Tempo", "Normal Tempo", "Initiative Both Flanks",
+    "Initiative Base",
+#define CUSTOM_INT(field, name, value, lo, hi) name,
+#define CUSTOM_BOOL(field, name, value) name,
+#include "custom_style_parameters.inc"
+#undef CUSTOM_INT
+#undef CUSTOM_BOOL
+  };
+  return visible.count(name) != 0;
 }
 
 #ifdef _WIN32
@@ -192,9 +228,10 @@ void on_save_settings(const Option&) {
   }
 
   std::ostringstream out;
-  out << SettingsHeader << '\n';
+  out << SettingsHeader << '\n' << HiddenDefaultsMarker << '\n';
   for (const auto& item : Options)
-      if (!item.second.is_button() && !same_name(item.first, "Settings File"))
+      if (!item.second.is_button() && !same_name(item.first, "Settings File")
+          && (publicly_visible(item.first) || !item.second.is_factory_default()))
           out << item.first << '=' << item.second.current_value() << '\n';
   const string contents = out.str();
   bool written = std::fwrite(contents.data(), 1, contents.size(), file) == contents.size();
@@ -249,7 +286,7 @@ void on_load_settings(const Option&) {
   std::vector<std::pair<OptionsMap::iterator, string>> values;
   std::set<string, CaseInsensitiveLess> seen;
   size_t lineNumber = 0;
-  bool haveHeader = false;
+  bool haveHeader = false, restoreHiddenDefaults = false;
   while (std::getline(in, line))
   {
       ++lineNumber;
@@ -270,6 +307,8 @@ void on_load_settings(const Option&) {
           }
           continue;
       }
+      if (line == HiddenDefaultsMarker)
+          restoreHiddenDefaults = true;
       if (line.empty() || line[0] == '#')
           continue;
 
@@ -303,6 +342,10 @@ void on_load_settings(const Option&) {
   stop_search();
   loadingSettings = true;
   pendingSearchClear = false;
+  if (restoreHiddenDefaults)
+      for (auto& item : Options)
+          if (!publicly_visible(item.first) && !item.second.is_button() && !item.second.is_factory_default())
+              item.second = item.second.factory_value();
   for (const auto& entry : values)
       entry.first->second = entry.second;
   loadingSettings = false;
@@ -493,7 +536,13 @@ void init(OptionsMap& o) {
   EngineSettings tableDefaults = defaults;
   table_parameters(o, tableDefaults, true);
 
-  o["Settings File"]          << Option("stockfish-settings.ini");
+#define CUSTOM_INT(field, name, value, lo, hi) o[name] << Option(value, lo, hi, on_search_parameter);
+#define CUSTOM_BOOL(field, name, value) o[name] << Option(value, on_search_parameter);
+#include "custom_style_parameters.inc"
+#undef CUSTOM_INT
+#undef CUSTOM_BOOL
+
+  o["Settings File"]          << Option("stockfish-setting.ini");
   o["Save Settings"]          << Option(on_save_settings);
   o["Load Settings"]          << Option(on_load_settings);
 }
@@ -529,6 +578,11 @@ EngineSettings current_settings() {
   s.passedPawnsWeight = int(Options["Passed Pawns Weight"]);
   s.spaceWeight = int(Options["Space Weight"]);
   s.initiativeWeight = int(Options["Initiative Weight"]);
+#define CUSTOM_INT(field, name, value, lo, hi) s.field = int(Options[name]);
+#define CUSTOM_BOOL(field, name, value) s.field = bool(Options[name]);
+#include "custom_style_parameters.inc"
+#undef CUSTOM_INT
+#undef CUSTOM_BOOL
   s.cacheRevision = tuningRevision;
   const EngineSettings defaults;
   s.customizedEvaluation = s.openingTempo != defaults.openingTempo
@@ -543,7 +597,8 @@ EngineSettings current_settings() {
                         || s.threatsWeight != defaults.threatsWeight
                         || s.passedPawnsWeight != defaults.passedPawnsWeight
                         || s.spaceWeight != defaults.spaceWeight
-                        || s.initiativeWeight != defaults.initiativeWeight;
+                        || s.initiativeWeight != defaults.initiativeWeight
+                        || s.attackCoordination != defaults.attackCoordination;
   for (PieceType pt : { KNIGHT, BISHOP, ROOK, QUEEN })
       s.customizedEvaluation |= s.kingAttackWeights[pt] != defaults.kingAttackWeights[pt]
                              || s.safeCheckWeights[pt] != defaults.safeCheckWeights[pt];
@@ -578,7 +633,7 @@ EngineSettings current_settings() {
 std::ostream& operator<<(std::ostream& os, const OptionsMap& om) {
   for (size_t idx = 0; idx < om.size(); ++idx)
       for (const auto& it : om)
-          if (it.second.idx == idx)
+          if (it.second.idx == idx && publicly_visible(it.first))
           {
               const Option& o = it.second;
               os << "\noption name " << it.first << " type " << o.type;
@@ -592,19 +647,19 @@ std::ostream& operator<<(std::ostream& os, const OptionsMap& om) {
 }
 
 Option::Option(const char* v, OnChange f) : type("string"), min(0), max(0), on_change(f)
-{ defaultValue = currentValue = v; }
+{ defaultValue = currentValue = factoryValue = v; }
 
 Option::Option(bool v, OnChange f) : type("check"), min(0), max(0), on_change(f)
-{ defaultValue = currentValue = (v ? "true" : "false"); }
+{ defaultValue = currentValue = factoryValue = (v ? "true" : "false"); }
 
 Option::Option(OnChange f) : type("button"), min(0), max(0), on_change(f)
 {}
 
 Option::Option(double v, int minv, int maxv, OnChange f) : type("spin"), min(minv), max(maxv), on_change(f)
-{ defaultValue = currentValue = std::to_string(int(v)); }
+{ defaultValue = currentValue = factoryValue = std::to_string(int(v)); }
 
 Option::Option(const char* v, const char* cur, OnChange f) : type("combo"), min(0), max(0), on_change(f)
-{ defaultValue = v; currentValue = cur; }
+{ defaultValue = v; currentValue = factoryValue = cur; }
 
 Option::operator double() const {
   assert(type == "check" || type == "spin");

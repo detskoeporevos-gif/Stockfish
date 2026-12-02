@@ -1,0 +1,730 @@
+option name Debug Log File type string default
+option name Contempt type spin default 24 min -100 max 100
+option name Analysis Contempt type combo default Both var Off var White var Black var Both
+option name Threads type spin default 1 min 1 max 512
+option name Hash type spin default 16 min 1 max 131072
+option name Clear Hash type button
+option name Ponder type check default false
+option name MultiPV type spin default 4 min 1 max 500
+option name SuperDepth type check default false
+option name Skill Level type spin default 20 min 0 max 20
+option name Move Overhead type spin default 30 min 0 max 5000
+option name Minimum Thinking Time type spin default 20 min 0 max 5000
+option name Slow Mover type spin default 84 min 10 max 1000
+option name nodestime type spin default 0 min 0 max 10000
+option name UCI_Chess960 type check default false
+option name UCI_AnalyseMode type check default false
+option name UCI_LimitStrength type check default false
+option name UCI_Elo type spin default 1350 min 1350 max 2850
+option name SyzygyPath type string default <empty>
+option name SyzygyProbeDepth type spin default 1 min 1 max 100
+option name Syzygy50MoveRule type check default true
+option name SyzygyProbeLimit type spin default 7 min 0 max 7
+option name Tactical Opening Moves type spin default 22 min 0 max 100
+option name Opening Futility type check default false
+option name Opening ProbCut type check default false
+option name Opening SEE Pruning type check default false
+option name Opening Move Pruning type check default false
+option name Tactical LMR Percent type spin default 0 min 0 max 50
+option name Opening Tempo type spin default 40 min -100 max 100
+option name Normal Tempo type spin default 28 min -100 max 100
+option name Asymmetry Bonus type spin default 50 min 0 max 200
+option name King Danger MG Divisor type spin default 3200 min 1000 max 10000
+option name King Danger EG Divisor type spin default 16 min 4 max 64
+option name King Attack Knight type spin default 81 min 0 max 200
+option name King Attack Bishop type spin default 52 min 0 max 200
+option name King Attack Rook type spin default 44 min 0 max 200
+option name King Attack Queen type spin default 10 min 0 max 200
+option name King Safe Check Knight type spin default 790 min 0 max 2000
+option name King Safe Check Bishop type spin default 635 min 0 max 2000
+option name King Safe Check Rook type spin default 1080 min 0 max 2000
+option name King Safe Check Queen type spin default 780 min 0 max 2000
+option name Pawn Structure Weight type spin default 100 min 0 max 200
+option name Piece Activity Weight type spin default 100 min 0 max 200
+option name Mobility Weight type spin default 100 min 0 max 200
+option name King Safety Weight type spin default 100 min 0 max 200
+option name Threats Weight type spin default 100 min 0 max 200
+option name Passed Pawns Weight type spin default 100 min 0 max 200
+option name Space Weight type spin default 100 min 0 max 200
+option name Initiative Weight type spin default 100 min 0 max 100
+option name Eval Bishop Pawns MG type spin default 3 min -256 max 256
+option name Eval Bishop Pawns EG type spin default 7 min -256 max 256
+option name Eval Cornered Bishop MG type spin default 50 min -256 max 256
+option name Eval Cornered Bishop EG type spin default 50 min -256 max 256
+option name Eval Flank Attacks MG type spin default 8 min -256 max 256
+option name Eval Flank Attacks EG type spin default 0 min -256 max 256
+option name Eval Hanging Piece MG type spin default 69 min -256 max 256
+option name Eval Hanging Piece EG type spin default 36 min -256 max 256
+option name Eval King Protector MG type spin default 7 min -256 max 256
+option name Eval King Protector EG type spin default 8 min -256 max 256
+option name Eval Knight On Queen MG type spin default 16 min -256 max 256
+option name Eval Knight On Queen EG type spin default 12 min -256 max 256
+option name Eval Long Diagonal Bishop MG type spin default 45 min -256 max 256
+option name Eval Long Diagonal Bishop EG type spin default 0 min -256 max 256
+option name Eval Minor Behind Pawn MG type spin default 18 min -256 max 256
+option name Eval Minor Behind Pawn EG type spin default 3 min -256 max 256
+option name Eval Outpost MG type spin default 30 min -256 max 256
+option name Eval Outpost EG type spin default 21 min -256 max 256
+option name Eval Passed File MG type spin default 11 min -256 max 256
+option name Eval Passed File EG type spin default 8 min -256 max 256
+option name Eval Pawnless Flank MG type spin default 17 min -256 max 256
+option name Eval Pawnless Flank EG type spin default 95 min -256 max 256
+option name Eval Restricted Piece MG type spin default 7 min -256 max 256
+option name Eval Restricted Piece EG type spin default 7 min -256 max 256
+option name Eval Reachable Outpost MG type spin default 32 min -256 max 256
+option name Eval Reachable Outpost EG type spin default 10 min -256 max 256
+option name Eval Rook On Queen File MG type spin default 7 min -256 max 256
+option name Eval Rook On Queen File EG type spin default 6 min -256 max 256
+option name Eval Slider On Queen MG type spin default 59 min -256 max 256
+option name Eval Slider On Queen EG type spin default 18 min -256 max 256
+option name Eval Threat By King MG type spin default 24 min -256 max 256
+option name Eval Threat By King EG type spin default 89 min -256 max 256
+option name Eval Threat By Pawn Push MG type spin default 48 min -256 max 256
+option name Eval Threat By Pawn Push EG type spin default 39 min -256 max 256
+option name Eval Threat By Safe Pawn MG type spin default 173 min -256 max 256
+option name Eval Threat By Safe Pawn EG type spin default 94 min -256 max 256
+option name Eval Trapped Rook MG type spin default 52 min -256 max 256
+option name Eval Trapped Rook EG type spin default 10 min -256 max 256
+option name Eval Weak Queen MG type spin default 49 min -256 max 256
+option name Eval Weak Queen EG type spin default 15 min -256 max 256
+option name Pawn Backward MG type spin default 9 min -256 max 256
+option name Pawn Backward EG type spin default 24 min -256 max 256
+option name Pawn Blocked Storm MG type spin default 82 min -256 max 256
+option name Pawn Blocked Storm EG type spin default 82 min -256 max 256
+option name Pawn Doubled MG type spin default 11 min -256 max 256
+option name Pawn Doubled EG type spin default 56 min -256 max 256
+option name Pawn Isolated MG type spin default 5 min -256 max 256
+option name Pawn Isolated EG type spin default 15 min -256 max 256
+option name Pawn Weak Lever MG type spin default 0 min -256 max 256
+option name Pawn Weak Lever EG type spin default 56 min -256 max 256
+option name Pawn Weak Unopposed MG type spin default 13 min -256 max 256
+option name Pawn Weak Unopposed EG type spin default 27 min -256 max 256
+option name King Shelter Base MG type spin default 5 min -256 max 256
+option name King Danger Weak Ring type spin default 185 min 0 max 500
+option name King Danger Unsafe Checks type spin default 148 min 0 max 500
+option name King Danger Blockers type spin default 98 min 0 max 500
+option name King Danger Contact Attacks type spin default 69 min 0 max 500
+option name King Danger Flank Attack type spin default 3 min 0 max 20
+option name King Danger Flank Divisor type spin default 8 min 1 max 32
+option name King Danger Mobility Percent type spin default 100 min 0 max 200
+option name King Danger No Queen type spin default 873 min 0 max 2000
+option name King Danger Knight Defense type spin default 100 min 0 max 500
+option name King Danger Shelter Factor type spin default 6 min 0 max 16
+option name King Danger Shelter Divisor type spin default 8 min 1 max 32
+option name King Danger Flank Defense type spin default 4 min 0 max 32
+option name King Danger Base type spin default 37 min -500 max 500
+option name King Danger Threshold type spin default 100 min 0 max 1000
+option name King Pawn Distance EG type spin default 16 min 0 max 64
+option name Pawn Connected Support type spin default 21 min -64 max 128
+option name Pawn Connected Base type spin default 2 min 0 max 8
+option name Pawn Connected Phalanx type spin default 1 min 0 max 8
+option name Pawn Connected Opposed type spin default 1 min 0 max 8
+option name Pawn Connected EG Rank Offset type spin default 2 min 0 max 6
+option name Pawn Connected EG Divisor type spin default 4 min 1 max 16
+option name Eval Knight Outpost Factor type spin default 2 min 0 max 8
+option name Eval Bishop Blocked Base type spin default 1 min 0 max 8
+option name Eval Bishop Blocked Factor type spin default 1 min 0 max 8
+option name Eval Cornered Bishop Blocked Factor type spin default 4 min 0 max 8
+option name Eval Cornered Bishop Double Factor type spin default 2 min 0 max 8
+option name Eval Trapped Rook No Castle Extra type spin default 1 min 0 max 8
+option name Passed Rank Slope type spin default 5 min 0 max 10
+option name Passed Rank Offset type spin default 13 min 0 max 30
+option name Passed Advanced Rank Index type spin default 2 min 1 max 5
+option name Passed King Distance Cap type spin default 5 min 1 max 7
+option name Passed Enemy King Distance Divisor type spin default 4 min 1 max 16
+option name Passed Candidate Divisor type spin default 2 min 1 max 8
+option name Passed Enemy King Distance type spin default 19 min 0 max 40
+option name Passed Own King Distance type spin default 2 min 0 max 8
+option name Passed Own King Second Push type spin default 1 min 0 max 8
+option name Passed Safe Span type spin default 35 min 0 max 64
+option name Passed Safe Path type spin default 20 min 0 max 64
+option name Passed Safe Block type spin default 9 min 0 max 64
+option name Passed Defended type spin default 5 min 0 max 32
+option name Space Material Threshold type spin default 12222 min 0 max 30000
+option name Space Divisor type spin default 16 min 4 max 64
+option name Eval Lazy Threshold type spin default 1400 min 0 max 10000
+option name Eval Lazy Material Divisor type spin default 64 min 1 max 256
+option name Initiative Passed Pawns type spin default 9 min -64 max 64
+option name Initiative Pawns type spin default 11 min -64 max 64
+option name Initiative Outflanking type spin default 9 min -64 max 64
+option name Initiative Infiltration type spin default 12 min -64 max 64
+option name Initiative Both Flanks type spin default 21 min -64 max 64
+option name Initiative Pawn Only type spin default 51 min -128 max 128
+option name Initiative Unwinnable type spin default 43 min 0 max 128
+option name Initiative Base type spin default 100 min 0 max 256
+option name Initiative MG Offset type spin default 50 min 0 max 128
+option name Endgame Opposite Bishops Scale type spin default 22 min 0 max 64
+option name Endgame Scale Base type spin default 36 min 0 max 64
+option name Endgame Scale Opposite Pawn type spin default 2 min 0 max 16
+option name Endgame Scale Pawn type spin default 7 min 0 max 16
+option name Endgame Rule50 Scale Offset type spin default 12 min 0 max 100
+option name Endgame Rule50 Scale Divisor type spin default 4 min 1 max 16
+option name Material No Pawn Minor Scale type spin default 4 min 0 max 64
+option name Material No Pawn Other Scale type spin default 14 min 0 max 64
+option name Endgame KPK Rank Bonus type spin default 1 min 0 max 16
+option name Endgame KRKP Blocked type spin default 80 min 0 max 500
+option name Endgame KRKP General type spin default 200 min 0 max 500
+option name Endgame KRKP Distance type spin default 8 min 0 max 32
+option name Endgame KRPKR King Distance type spin default 2 min 0 max 16
+option name Endgame KRPKR Pawn Distance type spin default 8 min 0 max 16
+option name Endgame KRPKR Blocked Scale type spin default 10 min 0 max 128
+option name Endgame KRPKR Adjacent Scale type spin default 24 min 0 max 128
+option name Endgame KRPKR Adjacent Distance type spin default 2 min 0 max 16
+option name Endgame KRPKB Near Scale type spin default 24 min 0 max 128
+option name Endgame KRPKB Far Scale type spin default 48 min 0 max 128
+option name Endgame KRPKB Advanced Scale type spin default 8 min 0 max 128
+option name Eval Lazy type check default true
+option name Endgame Specialized Evaluation type check default true
+option name Endgame Specialized Scaling type check default true
+option name Endgame Generic Scaling type check default true
+option name Search Razoring type check default true
+option name Search Futility type check default true
+option name Search Null Move type check default true
+option name Search ProbCut type check default true
+option name Search Move Count Pruning type check default true
+option name Search Countermove Pruning type check default true
+option name Search SEE Pruning type check default true
+option name Search LMR type check default true
+option name Search Internal Iterative Deepening type check default true
+option name Search Singular Extension type check default true
+option name Search Multi Cut type check default true
+option name Search Check Extension type check default true
+option name Search Passed Pawn Extension type check default true
+option name Search Last Capture Extension type check default true
+option name Search Castling Extension type check default true
+option name Search TT Cutoffs type check default true
+option name Search Aspiration Windows type check default true
+option name Search Dynamic Contempt type check default true
+option name Search Quiescence Checks type check default true
+option name Search Razor Margin type spin default 531 min 0 max 2000
+option name Search Razor Depth type spin default 2 min 1 max 8
+option name Search Static History Divisor type spin default 512 min 128 max 4096
+option name Search Futility Margin type spin default 217 min 0 max 1000
+option name Search Futility Depth type spin default 6 min 1 max 20
+option name Search Parent Futility Base type spin default 235 min 0 max 1000
+option name Search Parent Futility Slope type spin default 172 min 0 max 1000
+option name Search Parent Futility Depth type spin default 6 min 1 max 20
+option name Search Parent Futility History type spin default 25000 min -20000 max 100000
+option name Search Q Futility Margin type spin default 154 min 0 max 1000
+option name Search Move Count Base type spin default 5 min 1 max 50
+option name Search Countermove Prune Depth type spin default 4 min 0 max 12
+option name Search Countermove Threshold type spin default 0 min -5000 max 5000
+option name Search Quiet SEE Base type spin default 32 min 0 max 64
+option name Search Quiet SEE Depth Cap type spin default 18 min 0 max 32
+option name Search Capture SEE Margin type spin default 194 min 0 max 500
+option name Search ProbCut Depth type spin default 5 min 2 max 16
+option name Search ProbCut Reduction type spin default 4 min 1 max 12
+option name Search ProbCut Margin type spin default 189 min 0 max 1000
+option name Search ProbCut Improving type spin default 45 min 0 max 250
+option name Search ProbCut Moves type spin default 2 min 1 max 8
+option name Search ProbCut Cut Moves type spin default 2 min 0 max 8
+option name Search Null History Limit type spin default 23397 min -10000 max 100000
+option name Search Null Margin Depth type spin default 32 min 0 max 100
+option name Search Null Margin Base type spin default 292 min 0 max 1000
+option name Search Null Margin Improving type spin default 30 min 0 max 200
+option name Search Null Reduction Base type spin default 854 min 100 max 1600
+option name Search Null Reduction Depth type spin default 68 min 10 max 160
+option name Search Null Reduction Divisor type spin default 258 min 128 max 512
+option name Search Null Eval Divisor type spin default 192 min 64 max 1024
+option name Search Null Eval Cap type spin default 3 min 0 max 6
+option name Search Null Reduction Offset type spin default 0 min -2 max 3
+option name Search Null Verification Depth type spin default 13 min 5 max 30
+option name Search IID Depth type spin default 7 min 2 max 20
+option name Search IID Reduction type spin default 7 min 1 max 20
+option name Search LMR Percent type spin default 100 min 0 max 200
+option name Search LMR Minimum Depth type spin default 3 min 2 max 12
+option name Search LMR History Offset type spin default 4926 min 0 max 20000
+option name Search LMR History Divisor type spin default 16384 min 2048 max 65536
+option name Search LMR TT Low type spin default 375 min 0 max 1024
+option name Search LMR TT High type spin default 500 min 0 max 1024
+option name Search LMR Other Thread type spin default 1 min 0 max 4
+option name Search LMR PV Reduction type spin default 2 min 0 max 4
+option name Search LMR Previous Moves type spin default 14 min 0 max 50
+option name Search LMR Singular Reduction type spin default 2 min 0 max 4
+option name Search LMR TT Capture type spin default 1 min 0 max 4
+option name Search LMR Cut Node type spin default 2 min 0 max 4
+option name Search LMR Escape Reduction type spin default 2 min 0 max 4
+option name Search LMR Capture Depth type spin default 8 min 1 max 20
+option name Search LMR Capture Moves type spin default 2 min 0 max 20
+option name Search LMR Current Good History type spin default -102 min -10000 max 10000
+option name Search LMR Previous Bad History type spin default -114 min -10000 max 10000
+option name Search LMR Previous Good History type spin default -116 min -10000 max 10000
+option name Search LMR Current Bad History type spin default -154 min -10000 max 10000
+option name SuperDepth Minimum Move type spin default 3 min 2 max 20
+option name SuperDepth Extra Reduction type spin default 1 min 0 max 3
+option name History Bonus Max Depth type spin default 15 min 1 max 30
+option name History Bonus Quadratic type spin default 19 min 0 max 40
+option name History Bonus Linear type spin default 155 min 0 max 300
+option name History Bonus Offset type spin default 132 min 0 max 500
+option name History Bonus Deep type spin default -8 min -1000 max 1000
+option name Search Singular Depth type spin default 6 min 3 max 20
+option name Search Singular Margin type spin default 2 min 0 max 8
+option name Search Dynamic Contempt Base type spin default 102 min 0 max 512
+option name Search Dynamic Contempt Divisor type spin default 157 min 1 max 1024
+option name Search Aspiration Depth type spin default 4 min 2 max 12
+option name Search Aspiration Base type spin default 21 min 1 max 200
+option name Search Aspiration Divisor type spin default 256 min 32 max 2048
+option name Search Aspiration Growth Divisor type spin default 4 min 2 max 16
+option name Search Aspiration Growth Base type spin default 5 min 1 max 100
+option name Order Continuation 1 type spin default 2 min 0 max 4
+option name Order Continuation 2 type spin default 2 min 0 max 4
+option name Order Continuation 4 type spin default 2 min 0 max 4
+option name Order Continuation 6 type spin default 1 min 0 max 4
+option name Order Capture MVV Multiplier type spin default 6 min 0 max 16
+option name Order Good Capture SEE type spin default 55 min 0 max 200
+option name Order Quiet Sort Threshold type spin default 3000 min 0 max 10000
+option name Time Move Horizon type spin default 50 min 1 max 200
+option name Time Maximum Ratio Percent type spin default 730 min 100 max 1500
+option name Time Steal Ratio Percent type spin default 34 min 0 max 100
+option name Time Importance Scale 100 type spin default 685 min 100 max 2000
+option name Time Importance Shift 100 type spin default 6450 min 0 max 20000
+option name Time Importance Skew 1000 type spin default 171 min 10 max 1000
+option name Time Overhead Base Moves type spin default 2 min 0 max 10
+option name Time Overhead Extra Moves type spin default 40 min 0 max 100
+option name Time Ponder Bonus Percent type spin default 25 min 0 max 100
+option name Time Falling Eval Base type spin default 332 min 0 max 1000
+option name Time Falling Eval Factor type spin default 6 min 0 max 50
+option name Time Falling Eval Divisor type spin default 704 min 100 max 2000
+option name Time Stable Best Move Depth type spin default 9 min 0 max 50
+option name Time Stable Ratio Percent type spin default 194 min 20 max 500
+option name Time Unstable Ratio Percent type spin default 91 min 20 max 500
+option name Time Previous Ratio Percent type spin default 141 min 20 max 500
+option name Time Reduction Divisor Percent type spin default 227 min 20 max 500
+option name Time Depth Fraction Percent type spin default 60 min 1 max 100
+option name Mobility Knight 0 MG type spin default -62 min -512 max 512
+option name Mobility Knight 0 EG type spin default -81 min -512 max 512
+option name Mobility Knight 1 MG type spin default -53 min -512 max 512
+option name Mobility Knight 1 EG type spin default -56 min -512 max 512
+option name Mobility Knight 2 MG type spin default -12 min -512 max 512
+option name Mobility Knight 2 EG type spin default -30 min -512 max 512
+option name Mobility Knight 3 MG type spin default -4 min -512 max 512
+option name Mobility Knight 3 EG type spin default -14 min -512 max 512
+option name Mobility Knight 4 MG type spin default 3 min -512 max 512
+option name Mobility Knight 4 EG type spin default 8 min -512 max 512
+option name Mobility Knight 5 MG type spin default 13 min -512 max 512
+option name Mobility Knight 5 EG type spin default 15 min -512 max 512
+option name Mobility Knight 6 MG type spin default 22 min -512 max 512
+option name Mobility Knight 6 EG type spin default 23 min -512 max 512
+option name Mobility Knight 7 MG type spin default 28 min -512 max 512
+option name Mobility Knight 7 EG type spin default 27 min -512 max 512
+option name Mobility Knight 8 MG type spin default 33 min -512 max 512
+option name Mobility Knight 8 EG type spin default 33 min -512 max 512
+option name Mobility Bishop 0 MG type spin default -48 min -512 max 512
+option name Mobility Bishop 0 EG type spin default -59 min -512 max 512
+option name Mobility Bishop 1 MG type spin default -20 min -512 max 512
+option name Mobility Bishop 1 EG type spin default -23 min -512 max 512
+option name Mobility Bishop 2 MG type spin default 16 min -512 max 512
+option name Mobility Bishop 2 EG type spin default -3 min -512 max 512
+option name Mobility Bishop 3 MG type spin default 26 min -512 max 512
+option name Mobility Bishop 3 EG type spin default 13 min -512 max 512
+option name Mobility Bishop 4 MG type spin default 38 min -512 max 512
+option name Mobility Bishop 4 EG type spin default 24 min -512 max 512
+option name Mobility Bishop 5 MG type spin default 51 min -512 max 512
+option name Mobility Bishop 5 EG type spin default 42 min -512 max 512
+option name Mobility Bishop 6 MG type spin default 55 min -512 max 512
+option name Mobility Bishop 6 EG type spin default 54 min -512 max 512
+option name Mobility Bishop 7 MG type spin default 63 min -512 max 512
+option name Mobility Bishop 7 EG type spin default 57 min -512 max 512
+option name Mobility Bishop 8 MG type spin default 63 min -512 max 512
+option name Mobility Bishop 8 EG type spin default 65 min -512 max 512
+option name Mobility Bishop 9 MG type spin default 68 min -512 max 512
+option name Mobility Bishop 9 EG type spin default 73 min -512 max 512
+option name Mobility Bishop 10 MG type spin default 81 min -512 max 512
+option name Mobility Bishop 10 EG type spin default 78 min -512 max 512
+option name Mobility Bishop 11 MG type spin default 81 min -512 max 512
+option name Mobility Bishop 11 EG type spin default 86 min -512 max 512
+option name Mobility Bishop 12 MG type spin default 91 min -512 max 512
+option name Mobility Bishop 12 EG type spin default 88 min -512 max 512
+option name Mobility Bishop 13 MG type spin default 98 min -512 max 512
+option name Mobility Bishop 13 EG type spin default 97 min -512 max 512
+option name Mobility Rook 0 MG type spin default -58 min -512 max 512
+option name Mobility Rook 0 EG type spin default -76 min -512 max 512
+option name Mobility Rook 1 MG type spin default -27 min -512 max 512
+option name Mobility Rook 1 EG type spin default -18 min -512 max 512
+option name Mobility Rook 2 MG type spin default -15 min -512 max 512
+option name Mobility Rook 2 EG type spin default 28 min -512 max 512
+option name Mobility Rook 3 MG type spin default -10 min -512 max 512
+option name Mobility Rook 3 EG type spin default 55 min -512 max 512
+option name Mobility Rook 4 MG type spin default -5 min -512 max 512
+option name Mobility Rook 4 EG type spin default 69 min -512 max 512
+option name Mobility Rook 5 MG type spin default -2 min -512 max 512
+option name Mobility Rook 5 EG type spin default 82 min -512 max 512
+option name Mobility Rook 6 MG type spin default 9 min -512 max 512
+option name Mobility Rook 6 EG type spin default 112 min -512 max 512
+option name Mobility Rook 7 MG type spin default 16 min -512 max 512
+option name Mobility Rook 7 EG type spin default 118 min -512 max 512
+option name Mobility Rook 8 MG type spin default 30 min -512 max 512
+option name Mobility Rook 8 EG type spin default 132 min -512 max 512
+option name Mobility Rook 9 MG type spin default 29 min -512 max 512
+option name Mobility Rook 9 EG type spin default 142 min -512 max 512
+option name Mobility Rook 10 MG type spin default 32 min -512 max 512
+option name Mobility Rook 10 EG type spin default 155 min -512 max 512
+option name Mobility Rook 11 MG type spin default 38 min -512 max 512
+option name Mobility Rook 11 EG type spin default 165 min -512 max 512
+option name Mobility Rook 12 MG type spin default 46 min -512 max 512
+option name Mobility Rook 12 EG type spin default 166 min -512 max 512
+option name Mobility Rook 13 MG type spin default 48 min -512 max 512
+option name Mobility Rook 13 EG type spin default 169 min -512 max 512
+option name Mobility Rook 14 MG type spin default 58 min -512 max 512
+option name Mobility Rook 14 EG type spin default 171 min -512 max 512
+option name Mobility Queen 0 MG type spin default -39 min -512 max 512
+option name Mobility Queen 0 EG type spin default -36 min -512 max 512
+option name Mobility Queen 1 MG type spin default -21 min -512 max 512
+option name Mobility Queen 1 EG type spin default -15 min -512 max 512
+option name Mobility Queen 2 MG type spin default 3 min -512 max 512
+option name Mobility Queen 2 EG type spin default 8 min -512 max 512
+option name Mobility Queen 3 MG type spin default 3 min -512 max 512
+option name Mobility Queen 3 EG type spin default 18 min -512 max 512
+option name Mobility Queen 4 MG type spin default 14 min -512 max 512
+option name Mobility Queen 4 EG type spin default 34 min -512 max 512
+option name Mobility Queen 5 MG type spin default 22 min -512 max 512
+option name Mobility Queen 5 EG type spin default 54 min -512 max 512
+option name Mobility Queen 6 MG type spin default 28 min -512 max 512
+option name Mobility Queen 6 EG type spin default 61 min -512 max 512
+option name Mobility Queen 7 MG type spin default 41 min -512 max 512
+option name Mobility Queen 7 EG type spin default 73 min -512 max 512
+option name Mobility Queen 8 MG type spin default 43 min -512 max 512
+option name Mobility Queen 8 EG type spin default 79 min -512 max 512
+option name Mobility Queen 9 MG type spin default 48 min -512 max 512
+option name Mobility Queen 9 EG type spin default 92 min -512 max 512
+option name Mobility Queen 10 MG type spin default 56 min -512 max 512
+option name Mobility Queen 10 EG type spin default 94 min -512 max 512
+option name Mobility Queen 11 MG type spin default 60 min -512 max 512
+option name Mobility Queen 11 EG type spin default 104 min -512 max 512
+option name Mobility Queen 12 MG type spin default 60 min -512 max 512
+option name Mobility Queen 12 EG type spin default 113 min -512 max 512
+option name Mobility Queen 13 MG type spin default 66 min -512 max 512
+option name Mobility Queen 13 EG type spin default 120 min -512 max 512
+option name Mobility Queen 14 MG type spin default 67 min -512 max 512
+option name Mobility Queen 14 EG type spin default 123 min -512 max 512
+option name Mobility Queen 15 MG type spin default 70 min -512 max 512
+option name Mobility Queen 15 EG type spin default 126 min -512 max 512
+option name Mobility Queen 16 MG type spin default 71 min -512 max 512
+option name Mobility Queen 16 EG type spin default 133 min -512 max 512
+option name Mobility Queen 17 MG type spin default 73 min -512 max 512
+option name Mobility Queen 17 EG type spin default 136 min -512 max 512
+option name Mobility Queen 18 MG type spin default 79 min -512 max 512
+option name Mobility Queen 18 EG type spin default 140 min -512 max 512
+option name Mobility Queen 19 MG type spin default 88 min -512 max 512
+option name Mobility Queen 19 EG type spin default 143 min -512 max 512
+option name Mobility Queen 20 MG type spin default 88 min -512 max 512
+option name Mobility Queen 20 EG type spin default 148 min -512 max 512
+option name Mobility Queen 21 MG type spin default 99 min -512 max 512
+option name Mobility Queen 21 EG type spin default 166 min -512 max 512
+option name Mobility Queen 22 MG type spin default 102 min -512 max 512
+option name Mobility Queen 22 EG type spin default 170 min -512 max 512
+option name Mobility Queen 23 MG type spin default 102 min -512 max 512
+option name Mobility Queen 23 EG type spin default 175 min -512 max 512
+option name Mobility Queen 24 MG type spin default 106 min -512 max 512
+option name Mobility Queen 24 EG type spin default 184 min -512 max 512
+option name Mobility Queen 25 MG type spin default 109 min -512 max 512
+option name Mobility Queen 25 EG type spin default 191 min -512 max 512
+option name Mobility Queen 26 MG type spin default 113 min -512 max 512
+option name Mobility Queen 26 EG type spin default 206 min -512 max 512
+option name Mobility Queen 27 MG type spin default 116 min -512 max 512
+option name Mobility Queen 27 EG type spin default 212 min -512 max 512
+option name Rook Semi Open File MG type spin default 21 min -256 max 256
+option name Rook Semi Open File EG type spin default 4 min -256 max 256
+option name Rook Open File MG type spin default 47 min -256 max 256
+option name Rook Open File EG type spin default 25 min -256 max 256
+option name Threat Minor Pawn MG type spin default 6 min -256 max 256
+option name Threat Minor Pawn EG type spin default 32 min -256 max 256
+option name Threat Rook Pawn MG type spin default 3 min -256 max 256
+option name Threat Rook Pawn EG type spin default 44 min -256 max 256
+option name Threat Minor Knight MG type spin default 59 min -256 max 256
+option name Threat Minor Knight EG type spin default 41 min -256 max 256
+option name Threat Rook Knight MG type spin default 38 min -256 max 256
+option name Threat Rook Knight EG type spin default 71 min -256 max 256
+option name Threat Minor Bishop MG type spin default 79 min -256 max 256
+option name Threat Minor Bishop EG type spin default 56 min -256 max 256
+option name Threat Rook Bishop MG type spin default 38 min -256 max 256
+option name Threat Rook Bishop EG type spin default 61 min -256 max 256
+option name Threat Minor Rook MG type spin default 90 min -256 max 256
+option name Threat Minor Rook EG type spin default 119 min -256 max 256
+option name Threat Rook Rook MG type spin default 0 min -256 max 256
+option name Threat Rook Rook EG type spin default 38 min -256 max 256
+option name Threat Minor Queen MG type spin default 79 min -256 max 256
+option name Threat Minor Queen EG type spin default 161 min -256 max 256
+option name Threat Rook Queen MG type spin default 51 min -256 max 256
+option name Threat Rook Queen EG type spin default 38 min -256 max 256
+option name Passed Rank 2 MG type spin default 10 min -512 max 512
+option name Passed Rank 2 EG type spin default 28 min -512 max 512
+option name Pawn Connected Rank 2 type spin default 7 min -128 max 256
+option name Passed Rank 3 MG type spin default 17 min -512 max 512
+option name Passed Rank 3 EG type spin default 33 min -512 max 512
+option name Pawn Connected Rank 3 type spin default 8 min -128 max 256
+option name Passed Rank 4 MG type spin default 15 min -512 max 512
+option name Passed Rank 4 EG type spin default 41 min -512 max 512
+option name Pawn Connected Rank 4 type spin default 12 min -128 max 256
+option name Passed Rank 5 MG type spin default 62 min -512 max 512
+option name Passed Rank 5 EG type spin default 72 min -512 max 512
+option name Pawn Connected Rank 5 type spin default 29 min -128 max 256
+option name Passed Rank 6 MG type spin default 168 min -512 max 512
+option name Passed Rank 6 EG type spin default 177 min -512 max 512
+option name Pawn Connected Rank 6 type spin default 48 min -128 max 256
+option name Passed Rank 7 MG type spin default 276 min -512 max 512
+option name Passed Rank 7 EG type spin default 260 min -512 max 512
+option name Pawn Connected Rank 7 type spin default 86 min -128 max 256
+option name King Shelter File A Rank 1 type spin default -6 min -512 max 512
+option name King Storm File A Rank 1 type spin default 85 min -512 max 512
+option name King Shelter File A Rank 2 type spin default 81 min -512 max 512
+option name King Storm File A Rank 2 type spin default -289 min -512 max 512
+option name King Shelter File A Rank 3 type spin default 93 min -512 max 512
+option name King Storm File A Rank 3 type spin default -166 min -512 max 512
+option name King Shelter File A Rank 4 type spin default 58 min -512 max 512
+option name King Storm File A Rank 4 type spin default 97 min -512 max 512
+option name King Shelter File A Rank 5 type spin default 39 min -512 max 512
+option name King Storm File A Rank 5 type spin default 50 min -512 max 512
+option name King Shelter File A Rank 6 type spin default 18 min -512 max 512
+option name King Storm File A Rank 6 type spin default 45 min -512 max 512
+option name King Shelter File A Rank 7 type spin default 25 min -512 max 512
+option name King Storm File A Rank 7 type spin default 50 min -512 max 512
+option name King Shelter File B Rank 1 type spin default -43 min -512 max 512
+option name King Storm File B Rank 1 type spin default 46 min -512 max 512
+option name King Shelter File B Rank 2 type spin default 61 min -512 max 512
+option name King Storm File B Rank 2 type spin default -25 min -512 max 512
+option name King Shelter File B Rank 3 type spin default 35 min -512 max 512
+option name King Storm File B Rank 3 type spin default 122 min -512 max 512
+option name King Shelter File B Rank 4 type spin default -49 min -512 max 512
+option name King Storm File B Rank 4 type spin default 45 min -512 max 512
+option name King Shelter File B Rank 5 type spin default -29 min -512 max 512
+option name King Storm File B Rank 5 type spin default 37 min -512 max 512
+option name King Shelter File B Rank 6 type spin default -11 min -512 max 512
+option name King Storm File B Rank 6 type spin default -10 min -512 max 512
+option name King Shelter File B Rank 7 type spin default -63 min -512 max 512
+option name King Storm File B Rank 7 type spin default 20 min -512 max 512
+option name King Shelter File C Rank 1 type spin default -10 min -512 max 512
+option name King Storm File C Rank 1 type spin default -6 min -512 max 512
+option name King Shelter File C Rank 2 type spin default 75 min -512 max 512
+option name King Storm File C Rank 2 type spin default 51 min -512 max 512
+option name King Shelter File C Rank 3 type spin default 23 min -512 max 512
+option name King Storm File C Rank 3 type spin default 168 min -512 max 512
+option name King Shelter File C Rank 4 type spin default -2 min -512 max 512
+option name King Storm File C Rank 4 type spin default 34 min -512 max 512
+option name King Shelter File C Rank 5 type spin default 32 min -512 max 512
+option name King Storm File C Rank 5 type spin default -2 min -512 max 512
+option name King Shelter File C Rank 6 type spin default 3 min -512 max 512
+option name King Storm File C Rank 6 type spin default -22 min -512 max 512
+option name King Shelter File C Rank 7 type spin default -45 min -512 max 512
+option name King Storm File C Rank 7 type spin default -14 min -512 max 512
+option name King Shelter File D Rank 1 type spin default -39 min -512 max 512
+option name King Storm File D Rank 1 type spin default -15 min -512 max 512
+option name King Shelter File D Rank 2 type spin default -13 min -512 max 512
+option name King Storm File D Rank 2 type spin default -11 min -512 max 512
+option name King Shelter File D Rank 3 type spin default -29 min -512 max 512
+option name King Storm File D Rank 3 type spin default 101 min -512 max 512
+option name King Shelter File D Rank 4 type spin default -52 min -512 max 512
+option name King Storm File D Rank 4 type spin default 4 min -512 max 512
+option name King Shelter File D Rank 5 type spin default -48 min -512 max 512
+option name King Storm File D Rank 5 type spin default 11 min -512 max 512
+option name King Shelter File D Rank 6 type spin default -67 min -512 max 512
+option name King Storm File D Rank 6 type spin default -15 min -512 max 512
+option name King Shelter File D Rank 7 type spin default -166 min -512 max 512
+option name King Storm File D Rank 7 type spin default -29 min -512 max 512
+option name Material Ours BishopPair BishopPair type spin default 1438 min -2048 max 2048
+option name Material Ours Pawn BishopPair type spin default 40 min -2048 max 2048
+option name Material Theirs Pawn BishopPair type spin default 36 min -2048 max 2048
+option name Material Ours Pawn Pawn type spin default 38 min -2048 max 2048
+option name Material Ours Knight BishopPair type spin default 32 min -2048 max 2048
+option name Material Theirs Knight BishopPair type spin default 9 min -2048 max 2048
+option name Material Ours Knight Pawn type spin default 255 min -2048 max 2048
+option name Material Theirs Knight Pawn type spin default 63 min -2048 max 2048
+option name Material Ours Knight Knight type spin default -62 min -2048 max 2048
+option name Material Ours Bishop BishopPair type spin default 0 min -2048 max 2048
+option name Material Theirs Bishop BishopPair type spin default 59 min -2048 max 2048
+option name Material Ours Bishop Pawn type spin default 104 min -2048 max 2048
+option name Material Theirs Bishop Pawn type spin default 65 min -2048 max 2048
+option name Material Ours Bishop Knight type spin default 4 min -2048 max 2048
+option name Material Theirs Bishop Knight type spin default 42 min -2048 max 2048
+option name Material Ours Bishop Bishop type spin default 0 min -2048 max 2048
+option name Material Ours Rook BishopPair type spin default -26 min -2048 max 2048
+option name Material Theirs Rook BishopPair type spin default 46 min -2048 max 2048
+option name Material Ours Rook Pawn type spin default -2 min -2048 max 2048
+option name Material Theirs Rook Pawn type spin default 39 min -2048 max 2048
+option name Material Ours Rook Knight type spin default 47 min -2048 max 2048
+option name Material Theirs Rook Knight type spin default 24 min -2048 max 2048
+option name Material Ours Rook Bishop type spin default 105 min -2048 max 2048
+option name Material Theirs Rook Bishop type spin default -24 min -2048 max 2048
+option name Material Ours Rook Rook type spin default -208 min -2048 max 2048
+option name Material Ours Queen BishopPair type spin default -189 min -2048 max 2048
+option name Material Theirs Queen BishopPair type spin default 97 min -2048 max 2048
+option name Material Ours Queen Pawn type spin default 24 min -2048 max 2048
+option name Material Theirs Queen Pawn type spin default 100 min -2048 max 2048
+option name Material Ours Queen Knight type spin default 117 min -2048 max 2048
+option name Material Theirs Queen Knight type spin default -42 min -2048 max 2048
+option name Material Ours Queen Bishop type spin default 133 min -2048 max 2048
+option name Material Theirs Queen Bishop type spin default 137 min -2048 max 2048
+option name Material Ours Queen Rook type spin default -134 min -2048 max 2048
+option name Material Theirs Queen Rook type spin default 268 min -2048 max 2048
+option name Material Ours Queen Queen type spin default -6 min -2048 max 2048
+option name Endgame Push Edge A1 type spin default 100 min 0 max 256
+option name Endgame Push Corner A1 type spin default 6400 min 0 max 10000
+option name Endgame Push Edge B1 type spin default 90 min 0 max 256
+option name Endgame Push Corner B1 type spin default 6080 min 0 max 10000
+option name Endgame Push Edge C1 type spin default 80 min 0 max 256
+option name Endgame Push Corner C1 type spin default 5760 min 0 max 10000
+option name Endgame Push Edge D1 type spin default 70 min 0 max 256
+option name Endgame Push Corner D1 type spin default 5440 min 0 max 10000
+option name Endgame Push Edge E1 type spin default 70 min 0 max 256
+option name Endgame Push Corner E1 type spin default 5120 min 0 max 10000
+option name Endgame Push Edge F1 type spin default 80 min 0 max 256
+option name Endgame Push Corner F1 type spin default 4800 min 0 max 10000
+option name Endgame Push Edge G1 type spin default 90 min 0 max 256
+option name Endgame Push Corner G1 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge H1 type spin default 100 min 0 max 256
+option name Endgame Push Corner H1 type spin default 4160 min 0 max 10000
+option name Endgame Push Edge A2 type spin default 90 min 0 max 256
+option name Endgame Push Corner A2 type spin default 6080 min 0 max 10000
+option name Endgame Push Edge B2 type spin default 70 min 0 max 256
+option name Endgame Push Corner B2 type spin default 5760 min 0 max 10000
+option name Endgame Push Edge C2 type spin default 60 min 0 max 256
+option name Endgame Push Corner C2 type spin default 5440 min 0 max 10000
+option name Endgame Push Edge D2 type spin default 50 min 0 max 256
+option name Endgame Push Corner D2 type spin default 5120 min 0 max 10000
+option name Endgame Push Edge E2 type spin default 50 min 0 max 256
+option name Endgame Push Corner E2 type spin default 4800 min 0 max 10000
+option name Endgame Push Edge F2 type spin default 60 min 0 max 256
+option name Endgame Push Corner F2 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge G2 type spin default 70 min 0 max 256
+option name Endgame Push Corner G2 type spin default 4160 min 0 max 10000
+option name Endgame Push Edge H2 type spin default 90 min 0 max 256
+option name Endgame Push Corner H2 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge A3 type spin default 80 min 0 max 256
+option name Endgame Push Corner A3 type spin default 5760 min 0 max 10000
+option name Endgame Push Edge B3 type spin default 60 min 0 max 256
+option name Endgame Push Corner B3 type spin default 5440 min 0 max 10000
+option name Endgame Push Edge C3 type spin default 40 min 0 max 256
+option name Endgame Push Corner C3 type spin default 4960 min 0 max 10000
+option name Endgame Push Edge D3 type spin default 30 min 0 max 256
+option name Endgame Push Corner D3 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge E3 type spin default 30 min 0 max 256
+option name Endgame Push Corner E3 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge F3 type spin default 40 min 0 max 256
+option name Endgame Push Corner F3 type spin default 4000 min 0 max 10000
+option name Endgame Push Edge G3 type spin default 60 min 0 max 256
+option name Endgame Push Corner G3 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge H3 type spin default 80 min 0 max 256
+option name Endgame Push Corner H3 type spin default 4800 min 0 max 10000
+option name Endgame Push Edge A4 type spin default 70 min 0 max 256
+option name Endgame Push Corner A4 type spin default 5440 min 0 max 10000
+option name Endgame Push Edge B4 type spin default 50 min 0 max 256
+option name Endgame Push Corner B4 type spin default 5120 min 0 max 10000
+option name Endgame Push Edge C4 type spin default 30 min 0 max 256
+option name Endgame Push Corner C4 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge D4 type spin default 20 min 0 max 256
+option name Endgame Push Corner D4 type spin default 3840 min 0 max 10000
+option name Endgame Push Edge E4 type spin default 20 min 0 max 256
+option name Endgame Push Corner E4 type spin default 3520 min 0 max 10000
+option name Endgame Push Edge F4 type spin default 30 min 0 max 256
+option name Endgame Push Corner F4 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge G4 type spin default 50 min 0 max 256
+option name Endgame Push Corner G4 type spin default 4800 min 0 max 10000
+option name Endgame Push Edge H4 type spin default 70 min 0 max 256
+option name Endgame Push Corner H4 type spin default 5120 min 0 max 10000
+option name Endgame Push Edge A5 type spin default 70 min 0 max 256
+option name Endgame Push Corner A5 type spin default 5120 min 0 max 10000
+option name Endgame Push Edge B5 type spin default 50 min 0 max 256
+option name Endgame Push Corner B5 type spin default 4800 min 0 max 10000
+option name Endgame Push Edge C5 type spin default 30 min 0 max 256
+option name Endgame Push Corner C5 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge D5 type spin default 20 min 0 max 256
+option name Endgame Push Corner D5 type spin default 3520 min 0 max 10000
+option name Endgame Push Edge E5 type spin default 20 min 0 max 256
+option name Endgame Push Corner E5 type spin default 3840 min 0 max 10000
+option name Endgame Push Edge F5 type spin default 30 min 0 max 256
+option name Endgame Push Corner F5 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge G5 type spin default 50 min 0 max 256
+option name Endgame Push Corner G5 type spin default 5120 min 0 max 10000
+option name Endgame Push Edge H5 type spin default 70 min 0 max 256
+option name Endgame Push Corner H5 type spin default 5440 min 0 max 10000
+option name Endgame Push Edge A6 type spin default 80 min 0 max 256
+option name Endgame Push Corner A6 type spin default 4800 min 0 max 10000
+option name Endgame Push Edge B6 type spin default 60 min 0 max 256
+option name Endgame Push Corner B6 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge C6 type spin default 40 min 0 max 256
+option name Endgame Push Corner C6 type spin default 4000 min 0 max 10000
+option name Endgame Push Edge D6 type spin default 30 min 0 max 256
+option name Endgame Push Corner D6 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge E6 type spin default 30 min 0 max 256
+option name Endgame Push Corner E6 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge F6 type spin default 40 min 0 max 256
+option name Endgame Push Corner F6 type spin default 4960 min 0 max 10000
+option name Endgame Push Edge G6 type spin default 60 min 0 max 256
+option name Endgame Push Corner G6 type spin default 5440 min 0 max 10000
+option name Endgame Push Edge H6 type spin default 80 min 0 max 256
+option name Endgame Push Corner H6 type spin default 5760 min 0 max 10000
+option name Endgame Push Edge A7 type spin default 90 min 0 max 256
+option name Endgame Push Corner A7 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge B7 type spin default 70 min 0 max 256
+option name Endgame Push Corner B7 type spin default 4160 min 0 max 10000
+option name Endgame Push Edge C7 type spin default 60 min 0 max 256
+option name Endgame Push Corner C7 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge D7 type spin default 50 min 0 max 256
+option name Endgame Push Corner D7 type spin default 4800 min 0 max 10000
+option name Endgame Push Edge E7 type spin default 50 min 0 max 256
+option name Endgame Push Corner E7 type spin default 5120 min 0 max 10000
+option name Endgame Push Edge F7 type spin default 60 min 0 max 256
+option name Endgame Push Corner F7 type spin default 5440 min 0 max 10000
+option name Endgame Push Edge G7 type spin default 70 min 0 max 256
+option name Endgame Push Corner G7 type spin default 5760 min 0 max 10000
+option name Endgame Push Edge H7 type spin default 90 min 0 max 256
+option name Endgame Push Corner H7 type spin default 6080 min 0 max 10000
+option name Endgame Push Edge A8 type spin default 100 min 0 max 256
+option name Endgame Push Corner A8 type spin default 4160 min 0 max 10000
+option name Endgame Push Edge B8 type spin default 90 min 0 max 256
+option name Endgame Push Corner B8 type spin default 4480 min 0 max 10000
+option name Endgame Push Edge C8 type spin default 80 min 0 max 256
+option name Endgame Push Corner C8 type spin default 4800 min 0 max 10000
+option name Endgame Push Edge D8 type spin default 70 min 0 max 256
+option name Endgame Push Corner D8 type spin default 5120 min 0 max 10000
+option name Endgame Push Edge E8 type spin default 70 min 0 max 256
+option name Endgame Push Corner E8 type spin default 5440 min 0 max 10000
+option name Endgame Push Edge F8 type spin default 80 min 0 max 256
+option name Endgame Push Corner F8 type spin default 5760 min 0 max 10000
+option name Endgame Push Edge G8 type spin default 90 min 0 max 256
+option name Endgame Push Corner G8 type spin default 6080 min 0 max 10000
+option name Endgame Push Edge H8 type spin default 100 min 0 max 256
+option name Endgame Push Corner H8 type spin default 6400 min 0 max 10000
+option name Endgame Push Away 1 type spin default 5 min 0 max 256
+option name Endgame Push Close 2 type spin default 100 min 0 max 256
+option name Endgame Push Away 2 type spin default 20 min 0 max 256
+option name Endgame Push Close 3 type spin default 80 min 0 max 256
+option name Endgame Push Away 3 type spin default 40 min 0 max 256
+option name Endgame Push Close 4 type spin default 60 min 0 max 256
+option name Endgame Push Away 4 type spin default 60 min 0 max 256
+option name Endgame Push Close 5 type spin default 40 min 0 max 256
+option name Endgame Push Away 5 type spin default 80 min 0 max 256
+option name Endgame Push Close 6 type spin default 20 min 0 max 256
+option name Endgame Push Away 6 type spin default 90 min 0 max 256
+option name Endgame Push Close 7 type spin default 10 min 0 max 256
+option name Endgame Push Away 7 type spin default 100 min 0 max 256
+option name Endgame KRPPKRP Rank 2 type spin default 9 min 0 max 64
+option name Endgame KRPPKRP Rank 3 type spin default 10 min 0 max 64
+option name Endgame KRPPKRP Rank 4 type spin default 14 min 0 max 64
+option name Endgame KRPPKRP Rank 5 type spin default 21 min 0 max 64
+option name Endgame KRPPKRP Rank 6 type spin default 44 min 0 max 64
+option name Endgame Function KNNK type check default true
+option name Endgame Function KNNKP type check default true
+option name Endgame Function KXK type check default true
+option name Endgame Function KBNK type check default true
+option name Endgame Function KPK type check default true
+option name Endgame Function KRKP type check default true
+option name Endgame Function KRKB type check default true
+option name Endgame Function KRKN type check default true
+option name Endgame Function KQKP type check default true
+option name Endgame Function KQKR type check default true
+option name Endgame Function KBPsK type check default true
+option name Endgame Function KQKRPs type check default true
+option name Endgame Function KRPKR type check default true
+option name Endgame Function KRPKB type check default true
+option name Endgame Function KRPPKRP type check default true
+option name Endgame Function KPsK type check default true
+option name Endgame Function KBPKB type check default true
+option name Endgame Function KBPPKB type check default true
+option name Endgame Function KBPKN type check default true
+option name Endgame Function KNPK type check default true
+option name Endgame Function KNPKB type check default true
+option name Endgame Function KPKP type check default true
+option name Settings File type string default stockfish-settings.ini
+option name Save Settings type button
+option name Load Settings type button

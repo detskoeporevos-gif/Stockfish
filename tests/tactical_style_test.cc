@@ -242,6 +242,126 @@ void test_quiescence_checks_and_tt() {
   thread->settings = EngineSettings();
 }
 
+void test_sacrifice_candidates() {
+  Position pos;
+  StateInfo state;
+
+  set(pos, state, "6k1/8/8/3p4/8/8/1N6/6K1 w - - 0 40");
+  Move offer = make_move(SQ_B2, SQ_C4);
+  Move safe = make_move(SQ_B2, SQ_A4);
+  check(MoveList<LEGAL>(pos).contains(offer) && MoveList<LEGAL>(pos).contains(safe),
+        "sacrifice and safe alternative are legal");
+  check(Search::sacrifice_candidate(pos, offer, false, 32, 4, true),
+        "a quiet knight offer near the king is recognized");
+  check(!Search::sacrifice_candidate(pos, safe, false, 0, 7, true),
+        "a SEE-safe move is not a sacrifice candidate");
+  check(!Search::sacrifice_candidate(pos, offer, false, 1024, 7, true),
+        "minimum SEE loss filters small offers");
+  check(!Search::sacrifice_candidate(pos, offer, false, 32, 3, true),
+        "king radius filters distant non-checking offers");
+
+  set(pos, state, "6k1/8/3p4/8/4P3/8/8/6K1 w - - 0 40");
+  Move pawnOffer = make_move(SQ_E4, SQ_E5);
+  check(MoveList<LEGAL>(pos).contains(pawnOffer), "pawn offer is legal");
+  check(Search::sacrifice_candidate(pos, pawnOffer, false, 32, 4, true),
+        "pawn sacrifices can be included");
+  check(!Search::sacrifice_candidate(pos, pawnOffer, false, 32, 4, false),
+        "pawn sacrifices can be excluded");
+
+  set(pos, state, "6k1/8/8/4p3/3p4/8/1B6/6K1 w - - 0 40");
+  Move captureOffer = make_move(SQ_B2, SQ_D4);
+  check(MoveList<LEGAL>(pos).contains(captureOffer), "capture sacrifice is legal");
+  check(Search::sacrifice_candidate(pos, captureOffer, false, 32, 7, true),
+        "a SEE-negative capture is recognized");
+
+  set(pos, state, "r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1 w - - 1 22");
+  Move queen = make_move(SQ_F3, SQ_F6);
+  check(pos.gives_check(queen) && Search::sacrifice_candidate(pos, queen, true, 32, 0, true),
+        "negative-SEE checking queen offer bypasses the non-check radius");
+
+  set(pos, state, "4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
+  Move promotion = make<PROMOTION>(SQ_A7, SQ_A8, QUEEN);
+  check(!Search::sacrifice_candidate(pos, promotion, true, 0, 7, true),
+        "special moves are not misclassified by normal-move SEE");
+  check(!Search::sacrifice_candidate(pos, MOVE_NONE, false, 0, 7, true),
+        "a missing move is never a candidate");
+  check(Search::sacrifice_lmr_reduction(5, 0) == 5, "zero depth protection keeps LMR");
+  check(Search::sacrifice_lmr_reduction(5, 50) == 2, "partial protection reduces LMR");
+  check(Search::sacrifice_lmr_reduction(5, 100) == 0, "full protection removes LMR");
+  check(Search::sacrifice_lmr_reduction(-2, 100) == -2, "negative LMR is not worsened");
+  check(Search::extend_sacrifice_check(true, true, true, false, false, 2, 3),
+        "eligible checking sacrifices can be extended");
+  check(!Search::extend_sacrifice_check(false, true, true, false, false, 2, 3),
+        "the optional extension can be disabled");
+  check(!Search::extend_sacrifice_check(true, true, true, false, false, 4, 3),
+        "checking extension is bounded by ply");
+  check(!Search::extend_sacrifice_check(true, true, true, true, false, 2, 3),
+        "defensive evasions do not get this extension");
+  check(!Search::extend_sacrifice_check(true, true, true, false, true, 0, 3),
+        "root moves do not get this extension");
+}
+
+void test_sacrifice_move_picker() {
+  Position pos;
+  StateInfo state;
+  Thread* thread = Threads.main();
+  set(pos, state, "6k1/8/8/3p4/8/8/1N6/6K1 w - - 0 40");
+  Move offer = make_move(SQ_B2, SQ_C4);
+  Move safe = make_move(SQ_B2, SQ_A4);
+  Move killers[] = {MOVE_NONE, MOVE_NONE};
+  const PieceToHistory* sentinel = &thread->continuationHistory[0][0][NO_PIECE][0];
+  const PieceToHistory* histories[] = {sentinel, sentinel, nullptr, sentinel, nullptr, sentinel};
+  thread->mainHistory.fill(0);
+  thread->mainHistory[WHITE][from_to(safe)] = int16_t(10000);
+  thread->settings = EngineSettings();
+  thread->settings.sacrificeSearch = true;
+  thread->settings.sacrificeMinLoss = 0;
+  thread->settings.sacrificeKingRadius = 7;
+  thread->settings.sacrificeOrdering = 0;
+
+  MovePicker normal(pos, MOVE_NONE, 4, &thread->mainHistory, &thread->captureHistory,
+                    histories, MOVE_NONE, killers);
+  check(normal.next_move() == safe, "ordinary history orders a safe quiet move first");
+  thread->settings.sacrificeOrdering = 20000;
+  MovePicker preferred(pos, MOVE_NONE, 4, &thread->mainHistory, &thread->captureHistory,
+                       histories, MOVE_NONE, killers);
+  check(preferred.next_move() == offer, "sacrifice ordering boosts a quiet offer");
+
+  thread->settings.sacrificeSearch = false;
+  MovePicker disabled(pos, MOVE_NONE, 4, &thread->mainHistory, &thread->captureHistory,
+                      histories, MOVE_NONE, killers);
+  check(disabled.next_move() == safe, "master switch disables sacrifice ordering");
+  thread->settings.sacrificeSearch = true;
+  MovePicker pruned(pos, MOVE_NONE, 4, &thread->mainHistory, &thread->captureHistory,
+                    histories, MOVE_NONE, killers);
+  bool foundOffer = false, foundSafe = false;
+  for (Move move; (move = pruned.next_move(true)) != MOVE_NONE;)
+  {
+      foundOffer |= move == offer;
+      foundSafe |= move == safe;
+  }
+  check(foundOffer && !foundSafe, "move-count pruning keeps the offer but skips ordinary quiets");
+
+  thread->settings.sacrificePruning = false;
+  MovePicker notProtected(pos, MOVE_NONE, 4, &thread->mainHistory, &thread->captureHistory,
+                          histories, MOVE_NONE, killers);
+  foundOffer = false;
+  for (Move move; (move = notProtected.next_move(true)) != MOVE_NONE;)
+      foundOffer |= move == offer;
+  check(!foundOffer, "turning off pruning protection allows the quiet to be pruned");
+  thread->settings.sacrificePruning = true;
+  thread->settings.sacrificeDepth = 3;
+  MovePicker deeper(pos, MOVE_NONE, 4, &thread->mainHistory, &thread->captureHistory,
+                    histories, MOVE_NONE, killers);
+  foundOffer = false;
+  for (Move move; (move = deeper.next_move(true)) != MOVE_NONE;)
+      foundOffer |= move == offer;
+  check(!foundOffer, "sacrifice search is bounded by configured remaining depth");
+
+  thread->settings = EngineSettings();
+  thread->clear();
+}
+
 void test_material_style() {
   Position pos;
   StateInfo state;
@@ -337,6 +457,8 @@ int main() {
   test_opening_boundary();
   test_configurable_policy();
   test_see_and_lmr_policy();
+  test_sacrifice_candidates();
+  test_sacrifice_move_picker();
   test_super_depth_policy();
   test_countermove_sentinel();
   test_quiescence_checks_and_tt();

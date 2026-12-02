@@ -60,12 +60,14 @@ public:
   bool operator==(const char*) const;
   bool is_valid(const std::string&) const;
   bool is_button() const { return type == "button"; }
+  bool is_factory_default() const { return currentValue == factoryValue; }
   const std::string& current_value() const { return currentValue; }
+  const std::string& factory_value() const { return factoryValue; }
 
 private:
   friend std::ostream& operator<<(std::ostream&, const OptionsMap&);
 
-  std::string defaultValue, currentValue, type;
+  std::string defaultValue, currentValue, factoryValue, type;
   int min, max;
   size_t idx;
   OnChange on_change;

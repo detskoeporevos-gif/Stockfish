@@ -57,9 +57,9 @@ setoption name MultiPV value 4
 
 Before the configurable tactical-opening boundary (by default game ply 44),
 it adds one extra ply of late-move reduction by default to eligible late moves that
-neither give check nor evade check. `SuperDepth Minimum Move` and `SuperDepth
-Extra Reduction` adjust the threshold and amount. It also protects quiet moves that
-uncover an enemy sliding attack on a friendly rook or queen. The protection for
+neither give check nor evade check. `SuperDepth Extra Reduction` adjusts the
+amount; the move-count threshold is hidden and defaults to 3. It also protects
+quiet moves that uncover an enemy sliding attack on a friendly rook or queen. The protection for
 negative-SEE and special moves remains in place. By default protected moves
 receive no LMR; `Tactical LMR Percent` can allow up to half a normal reduction. No number is added to the UCI depth: the engine reports its
 normal iterative-deepening depth. Some branches are searched more selectively,
@@ -77,22 +77,32 @@ Elo calibration is not a measured rating for this modified build.
 
 ### Adjustable engine parameters and profiles
 
-The default tactical and evaluation settings are now adjustable in any UCI GUI.
-`Tactical Opening Moves` (default 22) sets the shared opening boundary; four
-`Opening ...` switches independently permit opening pruning and `Tactical LMR
-Percent` controls reductions of protected moves. Opening/normal tempo, the
-asymmetry bonus, individual HCE/king-safety/mobility/pawn/endgame coefficients,
-search heuristics and time-management parameters are adjustable. The engine
-announces 730 UCI options; the exact names, defaults and ranges are in
-[the catalog](docs/engine-options.ru.md). Existing piece values and PSQT are
-unchanged. Non-default settings are experiments, not a proven Elo gain.
+The engine announces **73 UCI options**: the original 41 Hyper-Tal profile
+settings, 10 new experimental settings, and 22 additional standard/service
+controls. Exact names, defaults and ranges are in [the catalog](docs/engine-options.ru.md).
+Hundreds of previous fine-grained controls are hidden from the UCI list but
+remain available for compatibility with legacy profiles. On a fresh engine
+they retain their factory values. Existing piece values and PSQT are unchanged.
 
-`Settings File` selects a profile path; `Save Settings` explicitly saves the
-current non-button options, and `Load Settings` explicitly restores them. Files
-are **not** loaded automatically at startup. Profiles include ordinary options
-and paths such as the debug log and Syzygy path, so load only trusted files.
-A UCI GUI may retain and later reapply its own values; UCI option declarations
-show factory defaults, not the current contents of a loaded profile.
+The new `Sacrifice Search` family can protect selected negative-SEE moves from
+some pruning and LMR, order quiet candidates and optionally extend checking
+offers. It operates at a configurable remaining depth in all phases, not only
+the opening. `Attack Coordination` adds a bounded, symmetric king-ring
+coordination term to HCE. Both features are disabled at factory defaults; the
+bundled profile enables them. SEE is only a heuristic: this neither proves a
+sacrifice sound nor guarantees all sacrifices will be searched. Non-default
+settings are experiments, not a proven Elo gain.
+
+The root-level `stockfish-setting.ini` is a partial 51-field Hyper-Tal profile;
+it leaves `Threads`, `Hash` and paths untouched. Set `Settings File` to its path
+and press `Load Settings`; profiles are **not** loaded automatically. The old
+`stockfish-setting-full.ini` is retained only for compatibility and does not
+contain the ten new settings. `Save Settings` writes the current visible values
+and any modified hidden values; a marker restores omitted hidden defaults when
+reloading a saved snapshot. Saving to the preset path overwrites it. Profiles
+can include paths such as the debug log and Syzygy path, so load only trusted
+files. A UCI GUI may retain and later reapply its own values; declarations show
+factory defaults, not the contents of a loaded profile.
 
 See [the full Russian settings and save/load guide](docs/engine-settings.ru.md),
 [the source-based comparison with other engines](docs/engine-research.ru.md),
@@ -110,8 +120,8 @@ The GitHub Actions workflow builds a generic 64-bit Windows executable on each
 branch push and runs the UCI regression tests. Download the
 `stockfish-11-tactical-windows-x64` artifact from the successful run's Actions
 page. The archive contains the `.exe`, its SHA-256 checksum, the license and a
-snapshot of the corresponding source, and the Russian settings and research
-guides in `docs/`. The executable is a UCI engine, not a standalone graphical
+snapshot of the corresponding source, the two profile files, and the Russian
+settings and research guides in `docs/`. The executable is a UCI engine, not a standalone graphical
 chess program.
 
 To build the same executable locally with Visual Studio and CMake:
@@ -123,6 +133,7 @@ build/Release/stockfish_tuning_test.exe
 build/Release/stockfish_policy_test.exe
 python tests/tactical_uci_test.py build/Release/stockfish.exe
 python tests/engine_settings_test.py build/Release/stockfish.exe
+python tests/custom_style_test.py build/Release/stockfish.exe
 python tests/tuning_uci_test.py build/Release/stockfish.exe
 python tools/export_uci_options.py build/Release/stockfish.exe docs/engine-options.ru.md --check
 ```
@@ -142,7 +153,8 @@ This distribution of Stockfish consists of the following files:
 
 ## UCI parameters
 
-Currently, Stockfish has the following UCI options:
+Selected standard UCI options are described below; see the [catalog](docs/engine-options.ru.md)
+for the complete list of options visible in this variant.
 
   * #### Debug Log File
     Write all communication to and from the engine into a text file.

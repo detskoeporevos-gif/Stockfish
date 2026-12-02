@@ -71,6 +71,11 @@ void scalars(Check& c, EngineSettings& s) {
 #undef TUNE_SCORE
 #undef TUNE_INT
 #undef TUNE_BOOL
+#define CUSTOM_INT(field, name, value, lo, hi) c.integer(name, s.field, lo, hi);
+#define CUSTOM_BOOL(field, name, value) c.boolean(name, s.field);
+#include "custom_style_parameters.inc"
+#undef CUSTOM_INT
+#undef CUSTOM_BOOL
 }
 
 void tables(Check& c, EngineSettings& s) {
@@ -141,7 +146,8 @@ void evaluation_classification() {
   Options["SuperDepth"] = std::string("false");
   for (const auto& item : {std::pair<const char*, const char*>("Pawn Isolated MG", "256"),
                            {"King Shelter File B Rank 2", "512"},
-                           {"Endgame Function KPK", "false"}}) {
+                           {"Endgame Function KPK", "false"},
+                           {"Attack Coordination", "32"}}) {
     std::string previous = Options[item.first].current_value();
     Options[item.first] = std::string(item.second);
     if (!UCI::current_settings().customizedEvaluation)

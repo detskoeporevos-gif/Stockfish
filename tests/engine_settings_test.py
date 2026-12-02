@@ -26,6 +26,36 @@ BISHOP_CHECK = "2bq4/nr1k1p2/2nb4/pp2p1B1/4P1P1/P1P5/RP2NK2/1N3B1R b - - 0 21"
 BISHOP_ATTACK = "7R/4n3/8/1B6/1bP1k3/5b2/N1N5/6K1 b - - 3 49"
 ROOK_ATTACK = "8/7k/1pp2r1p/4P3/6P1/2P5/2P1N3/2B3K1 b - - 0 43"
 HEADER = "# Stockfish 11 Tactical settings v1"
+HIDDEN_DEFAULTS = "# Stockfish 11 Tactical implicit hidden defaults v1"
+ROOT = Path(__file__).resolve().parent.parent
+
+# These are precisely the settings in the original 41-field Hyper-Tal profile.
+PREVIOUS_STYLE = {
+    "MultiPV", "Contempt", "Tactical Opening Moves", "Opening Futility",
+    "Opening ProbCut", "Opening SEE Pruning", "Opening Move Pruning", "Tactical LMR Percent",
+    "Search Futility", "Search ProbCut", "Search SEE Pruning", "Search Move Count Pruning",
+    "Search Countermove Pruning", "Search LMR", "Search LMR Percent", "Search Razoring",
+    "Search Quiescence Checks", "Search Check Extension", "Search Null Move", "SuperDepth",
+    "SuperDepth Extra Reduction", "Eval Lazy", "Pawn Structure Weight", "Piece Activity Weight",
+    "Mobility Weight", "Threats Weight", "Space Weight", "King Safety Weight",
+    "King Danger MG Divisor", "King Danger No Queen", "King Danger Weak Ring",
+    "King Danger Unsafe Checks", "King Attack Knight", "King Attack Bishop",
+    "King Attack Rook", "King Attack Queen", "Asymmetry Bonus", "Opening Tempo",
+    "Normal Tempo", "Initiative Both Flanks", "Initiative Base",
+}
+NEW_STYLE = {
+    "Sacrifice Search", "Sacrifice Search Depth", "Sacrifice Minimum Loss",
+    "Sacrifice King Radius", "Sacrifice Include Pawns", "Sacrifice Pruning Protection",
+    "Sacrifice Depth Protection", "Sacrifice Move Ordering", "Sacrifice Check Extension",
+    "Attack Coordination",
+}
+STANDARD = {
+    "Debug Log File", "Contempt", "Analysis Contempt", "Threads", "Hash", "Clear Hash",
+    "Ponder", "MultiPV", "Skill Level", "Move Overhead", "Minimum Thinking Time", "Slow Mover",
+    "nodestime", "UCI_Chess960", "UCI_AnalyseMode", "UCI_LimitStrength", "UCI_Elo",
+    "SyzygyPath", "SyzygyProbeDepth", "Syzygy50MoveRule", "SyzygyProbeLimit",
+    "Settings File", "Save Settings", "Load Settings",
+}
 
 
 def start(executable, cwd=None):
@@ -72,28 +102,37 @@ def profile(path):
 
 
 def test_option_declarations(lines):
+    names = [line[len("option name "):].split(" type ", 1)[0]
+             for line in lines if line.startswith("option name ")]
+    assert len(PREVIOUS_STYLE) == 41 and len(NEW_STYLE) == 10
+    assert len(names) == 73 and len(set(names)) == len(names)
+    assert set(names) == PREVIOUS_STYLE | NEW_STYLE | STANDARD, set(names) ^ (PREVIOUS_STYLE | NEW_STYLE | STANDARD)
+    assert set(profile(ROOT / "stockfish-setting.ini")) == PREVIOUS_STYLE | NEW_STYLE
+    assert {"Pawn Isolated MG", "Endgame Function KPK", "King Danger EG Divisor"}.isdisjoint(names)
     expected = {
         "Tactical Opening Moves": (22, 0, 100), "Tactical LMR Percent": (0, 0, 50),
         "Opening Tempo": (40, -100, 100), "Normal Tempo": (28, -100, 100),
         "Asymmetry Bonus": (50, 0, 200), "King Danger MG Divisor": (3200, 1000, 10000),
-        "King Danger EG Divisor": (16, 4, 64),
         "King Attack Knight": (81, 0, 200), "King Attack Bishop": (52, 0, 200),
         "King Attack Rook": (44, 0, 200), "King Attack Queen": (10, 0, 200),
-        "King Safe Check Knight": (790, 0, 2000), "King Safe Check Bishop": (635, 0, 2000),
-        "King Safe Check Rook": (1080, 0, 2000), "King Safe Check Queen": (780, 0, 2000),
         "Pawn Structure Weight": (100, 0, 200), "Piece Activity Weight": (100, 0, 200),
         "Mobility Weight": (100, 0, 200), "King Safety Weight": (100, 0, 200),
-        "Threats Weight": (100, 0, 200), "Passed Pawns Weight": (100, 0, 200),
-        "Space Weight": (100, 0, 200), "Initiative Weight": (100, 0, 100),
+        "Threats Weight": (100, 0, 200), "Space Weight": (100, 0, 200),
+        "Sacrifice Search Depth": (6, 1, 12), "Sacrifice Minimum Loss": (32, 0, 1024),
+        "Sacrifice King Radius": (4, 0, 7), "Sacrifice Depth Protection": (100, 0, 100),
+        "Sacrifice Move Ordering": (4000, 0, 20000), "Attack Coordination": (0, 0, 32),
     }
     for name, (default, minimum, maximum) in expected.items():
         wanted = f"option name {name} type spin default {default} min {minimum} max {maximum}"
         assert wanted in lines, wanted
-    for name in ("Opening Futility", "Opening ProbCut", "Opening SEE Pruning", "Opening Move Pruning"):
+    for name in ("Opening Futility", "Opening ProbCut", "Opening SEE Pruning", "Opening Move Pruning",
+                 "Sacrifice Search", "Sacrifice Check Extension"):
         assert f"option name {name} type check default false" in lines, name
+    for name in ("Sacrifice Include Pawns", "Sacrifice Pruning Protection"):
+        assert f"option name {name} type check default true" in lines, name
     assert "option name Save Settings type button" in lines
     assert "option name Load Settings type button" in lines
-    assert "option name Settings File type string default stockfish-settings.ini" in lines
+    assert "option name Settings File type string default stockfish-setting.ini" in lines
 
 
 def test_eval_parameters(engine):
@@ -189,8 +228,37 @@ def test_persistence(executable, directory):
     unicode_directory.mkdir()
     path = unicode_directory / "мой profile = 1.ini"
     second = directory / "round trip.ini"
+    fresh = directory / "factory.ini"
     engine, _ = start(executable, cwd=str(directory))
     try:
+        set_option(engine, "Settings File", fresh)
+        press(engine, "Save Settings")
+        factory = profile(fresh)
+        assert len(factory) == 69, len(factory)
+        assert HIDDEN_DEFAULTS in fresh.read_text(encoding="utf-8").splitlines()
+        assert "Pawn Isolated MG" not in factory
+        # A saved snapshot resets unlisted hidden fields, but a normal partial
+        # profile does not. Invalid marked snapshots must have no side effects.
+        set_option(engine, "Pawn Isolated MG", 64)
+        partial = directory / "partial.ini"
+        partial.write_text(HEADER + "\nContempt=31\n", encoding="utf-8")
+        set_option(engine, "Settings File", partial)
+        press(engine, "Load Settings")
+        set_option(engine, "Settings File", second)
+        press(engine, "Save Settings")
+        assert profile(second)["Pawn Isolated MG"] == "64"
+        partial.write_text(HEADER + "\n" + HIDDEN_DEFAULTS + "\nUnknown Option=1\n", encoding="utf-8")
+        set_option(engine, "Settings File", partial)
+        press(engine, "Load Settings", success=False)
+        set_option(engine, "Settings File", second)
+        press(engine, "Save Settings")
+        assert profile(second)["Pawn Isolated MG"] == "64"
+        set_option(engine, "Settings File", fresh)
+        press(engine, "Load Settings")
+        set_option(engine, "Settings File", second)
+        press(engine, "Save Settings")
+        assert profile(second) == factory
+
         # Log destinations can be switched and an invalid one must not kill the
         # engine when a profile from a different machine is loaded.
         first_log, second_log = directory / "first.log", directory / "second.log"
@@ -219,12 +287,18 @@ def test_persistence(executable, directory):
             "Endgame Push Edge A8": 140, "Endgame Function KRKP": "false",
             "Search Null Move": "false", "Search LMR Percent": 80,
             "Time Move Horizon": 35,
+            "Sacrifice Search": "true", "Sacrifice Search Depth": 3,
+            "Sacrifice Minimum Loss": 50, "Sacrifice King Radius": 3,
+            "Sacrifice Include Pawns": "false", "Sacrifice Pruning Protection": "true",
+            "Sacrifice Depth Protection": 80, "Sacrifice Move Ordering": 7000,
+            "Sacrifice Check Extension": "true", "Attack Coordination": 15,
         }
         for name, value in settings.items():
             set_option(engine, name, value)
         press(engine, "Save Settings")
         first = profile(path)
-        assert len(first) > 512, "complete tuning profiles must exceed the old line limit"
+        assert 69 < len(first) < 100, "visible settings plus changed legacy values only"
+        assert HIDDEN_DEFAULTS in path.read_text(encoding="utf-8").splitlines()
         for name, value in settings.items():
             assert first[name] == str(value), (name, first[name], value)
         assert "Settings File" not in first and "Save Settings" not in first and "Clear Hash" not in first
@@ -239,7 +313,7 @@ def test_persistence(executable, directory):
         engine.close()
 
     # An existing default-named file must not be read implicitly on startup.
-    default_profile = directory / "stockfish-settings.ini"
+    default_profile = directory / "stockfish-setting.ini"
     default_profile.write_text(HEADER + "\nOpening Tempo=99\n", encoding="utf-8")
     engine, _ = start(executable, cwd=str(directory))
     try:
@@ -316,6 +390,58 @@ def test_persistence(executable, directory):
         engine.close()
 
 
+def test_bundled_profiles(executable, directory):
+    current = profile(ROOT / "stockfish-setting.ini")
+    legacy = profile(ROOT / "stockfish-setting-full.ini")
+    assert len(current) == 51 and len(legacy) == 726
+    assert NEW_STYLE.isdisjoint(legacy)
+    assert all(current[name] == legacy[name] for name in PREVIOUS_STYLE)
+
+    engine, _ = start(executable, cwd=str(directory))
+    try:
+        set_option(engine, "Threads", 2)
+        set_option(engine, "Hash", 4)
+        set_option(engine, "Settings File", ROOT / "stockfish-setting.ini")
+        press(engine, "Load Settings")
+        copy = directory / "current-snapshot.ini"
+        set_option(engine, "Settings File", copy)
+        press(engine, "Save Settings")
+        saved = profile(copy)
+        assert len(saved) == 69
+        assert all(saved[name] == value for name, value in current.items())
+        assert saved["Threads"] == "2" and saved["Hash"] == "4"
+
+        # Historical queen offer, including after the new profile's opening
+        # boundary. The perft move list is an independent legality check.
+        board = "r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1 w - - 1 "
+        for fullmove in ("22", "40"):
+            position = "position fen " + board + fullmove
+            engine.send(position)
+            engine.send("go perft 1")
+            lines = engine.until(lambda line: line.startswith("Nodes searched:"))
+            legal = {line.split(":", 1)[0] for line in lines if re.match(r"^[a-h][1-8][a-h][1-8][qrbn]?:", line)}
+            assert "f3f6" in legal
+            result = engine.search(position, "depth 5", timeout=30)
+            assert result[-1].split()[1] == "f3f6", (fullmove, result[-1])
+            assert any("score mate 2" in line and "pv f3f6" in line for line in result), result[-8:]
+    finally:
+        engine.close()
+
+    engine, _ = start(executable, cwd=str(directory))
+    try:
+        set_option(engine, "Settings File", ROOT / "stockfish-setting-full.ini")
+        press(engine, "Load Settings")
+        set_option(engine, "Settings File", directory / "legacy-snapshot.ini")
+        press(engine, "Save Settings")
+        restored = profile(directory / "legacy-snapshot.ini")
+        assert len(restored) == 69
+        assert all(restored[name] == legacy[name] for name in PREVIOUS_STYLE)
+        assert restored["Sacrifice Search"] == "false" and restored["Attack Coordination"] == "0"
+        assert restored["Threads"] == "1" and restored["Hash"] == "16"
+    finally:
+        engine.close()
+
+
 def main(executable):
     executable = os.path.abspath(executable)
     engine, lines = start(executable)
@@ -328,8 +454,10 @@ def main(executable):
     finally:
         engine.close()
     with tempfile.TemporaryDirectory(prefix="sf settings ") as folder:
-        test_persistence(executable, Path(folder))
-    print("UCI settings, evaluation/search effects, concurrency and save/load: OK")
+        directory = Path(folder)
+        test_persistence(executable, directory)
+        test_bundled_profiles(executable, directory)
+    print("UCI settings, evaluation/search effects, bundled profiles, concurrency and save/load: OK")
 
 
 if __name__ == "__main__":

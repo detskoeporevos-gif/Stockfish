@@ -21,6 +21,7 @@
 #include <cassert>
 
 #include "movepick.h"
+#include "search_policy.h"
 #include "thread.h"
 
 namespace {
@@ -114,11 +115,18 @@ void MovePicker::score() {
                    + (*captureHistory)[pos.moved_piece(m)][to_sq(m)][type_of(pos.piece_on(to_sq(m)))];
 
       else if (Type == QUIETS)
+      {
+          const EngineSettings& settings = pos.this_thread()->settings;
           m.value =      (*mainHistory)[pos.side_to_move()][from_to(m)]
-                   + pos.this_thread()->settings.orderContinuation1 * (*continuationHistory[0])[pos.moved_piece(m)][to_sq(m)]
-                   + pos.this_thread()->settings.orderContinuation2 * (*continuationHistory[1])[pos.moved_piece(m)][to_sq(m)]
-                   + pos.this_thread()->settings.orderContinuation4 * (*continuationHistory[3])[pos.moved_piece(m)][to_sq(m)]
-                   + pos.this_thread()->settings.orderContinuation6 * (*continuationHistory[5])[pos.moved_piece(m)][to_sq(m)];
+                   + settings.orderContinuation1 * (*continuationHistory[0])[pos.moved_piece(m)][to_sq(m)]
+                   + settings.orderContinuation2 * (*continuationHistory[1])[pos.moved_piece(m)][to_sq(m)]
+                   + settings.orderContinuation4 * (*continuationHistory[3])[pos.moved_piece(m)][to_sq(m)]
+                   + settings.orderContinuation6 * (*continuationHistory[5])[pos.moved_piece(m)][to_sq(m)];
+          if (settings.sacrificeSearch && settings.sacrificeOrdering && depth <= settings.sacrificeDepth
+              && Search::sacrifice_candidate(pos, m, pos.gives_check(m), settings.sacrificeMinLoss,
+                                             settings.sacrificeKingRadius, settings.sacrificePawns))
+              m.value += settings.sacrificeOrdering;
+      }
 
       else // Type == EVASIONS
       {
@@ -203,23 +211,36 @@ top:
       /* fallthrough */
 
   case QUIET_INIT:
-      if (!skipQuiets)
+  {
+      const EngineSettings& settings = pos.this_thread()->settings;
+      // Even after move-count pruning, generate quiets if the experimental
+      // policy must examine sacrifice candidates among them.
+      bool keepSacrifices = settings.sacrificeSearch && settings.sacrificePruning
+                         && depth <= settings.sacrificeDepth;
+      if (!skipQuiets || keepSacrifices)
       {
           cur = endBadCaptures;
           endMoves = generate<QUIETS>(pos, cur);
 
           score<QUIETS>();
-          partial_insertion_sort(cur, endMoves, -pos.this_thread()->settings.orderQuietSort * depth);
+          partial_insertion_sort(cur, endMoves, -settings.orderQuietSort * depth);
       }
 
       ++stage;
-      /* fallthrough */
-
+      goto top;
+  }
   case QUIET:
-      if (   !skipQuiets
-          && select<Next>([&](){return   *cur != refutations[0].move
-                                      && *cur != refutations[1].move
-                                      && *cur != refutations[2].move;}))
+  {
+      const EngineSettings& settings = pos.this_thread()->settings;
+      bool keepSacrifices = settings.sacrificeSearch && settings.sacrificePruning
+                         && depth <= settings.sacrificeDepth;
+      if (   (!skipQuiets || keepSacrifices)
+          && select<Next>([&](){ return   *cur != refutations[0].move
+                                       && *cur != refutations[1].move
+                                       && *cur != refutations[2].move
+                                       && (!skipQuiets || Search::sacrifice_candidate(
+                                              pos, *cur, pos.gives_check(*cur), settings.sacrificeMinLoss,
+                                              settings.sacrificeKingRadius, settings.sacrificePawns)); }))
           return *(cur - 1);
 
       // Prepare the pointers to loop over the bad captures
@@ -227,7 +248,8 @@ top:
       endMoves = endBadCaptures;
 
       ++stage;
-      /* fallthrough */
+      goto top;
+  }
 
   case BAD_CAPTURE:
       return select<Next>([](){ return true; });

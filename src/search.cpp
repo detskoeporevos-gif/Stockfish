@@ -1055,6 +1055,10 @@ moves_loop: // When in check, search starts from here
       captureOrPromotion = pos.capture_or_promotion(move);
       movedPiece = pos.moved_piece(move);
       givesCheck = pos.gives_check(move);
+      const bool sacrificeCandidate = settings.sacrificeSearch && depth <= settings.sacrificeDepth
+                                   && sacrifice_candidate(pos, move, givesCheck, settings.sacrificeMinLoss,
+                                                          settings.sacrificeKingRadius, settings.sacrificePawns);
+      const bool protectSacrifice = sacrificeCandidate && settings.sacrificePruning;
 
       // Calculate new depth for this move
       newDepth = depth - 1;
@@ -1069,39 +1073,42 @@ moves_loop: // When in check, search starts from here
           // Skip quiet moves if movecount exceeds our FutilityMoveCount threshold
           moveCountPruning = useMovePruning && moveCount >= futility_move_count(improving, depth, settings.moveCountBase);
 
-          if (   !captureOrPromotion
-              && !givesCheck)
+          if (!protectSacrifice)
           {
-              // Reduced depth of the next LMR search
-              int lmrDepth = std::max(newDepth - (settings.useLMR
-                                    ? reduction(improving, depth, moveCount) * settings.lmrPercent / 100 : 0), 0);
+              if (   !captureOrPromotion
+                  && !givesCheck)
+              {
+                  // Reduced depth of the next LMR search
+                  int lmrDepth = std::max(newDepth - (settings.useLMR
+                                        ? reduction(improving, depth, moveCount) * settings.lmrPercent / 100 : 0), 0);
 
-              // Countermoves based pruning (~20 Elo)
-              if (   useCounterPruning
-                  && lmrDepth < settings.counterPruneDepth + ((ss-1)->statScore > 0 || (ss-1)->moveCount == 1)
-                  && countermove_history_below((*contHist[0])[movedPiece][to_sq(move)],
-                                               settings.counterPruneThreshold, is_ok((ss-1)->currentMove))
-                  && countermove_history_below((*contHist[1])[movedPiece][to_sq(move)],
-                                               settings.counterPruneThreshold, is_ok((ss-2)->currentMove)))
-                  continue;
+                  // Countermoves based pruning (~20 Elo)
+                  if (   useCounterPruning
+                      && lmrDepth < settings.counterPruneDepth + ((ss-1)->statScore > 0 || (ss-1)->moveCount == 1)
+                      && countermove_history_below((*contHist[0])[movedPiece][to_sq(move)],
+                                                   settings.counterPruneThreshold, is_ok((ss-1)->currentMove))
+                      && countermove_history_below((*contHist[1])[movedPiece][to_sq(move)],
+                                                   settings.counterPruneThreshold, is_ok((ss-2)->currentMove)))
+                      continue;
 
-              // Futility pruning: parent node (~5 Elo)
-              if (   useFutility
-                  && lmrDepth < settings.parentFutilityDepth
-                  && !inCheck
-                  && ss->staticEval + settings.parentFutilityBase + settings.parentFutilitySlope * lmrDepth <= alpha
-                  &&  thisThread->mainHistory[us][from_to(move)]
-                    + (*contHist[0])[movedPiece][to_sq(move)]
-                    + (*contHist[1])[movedPiece][to_sq(move)]
-                    + (*contHist[3])[movedPiece][to_sq(move)] < settings.parentFutilityHistory)
-                  continue;
+                  // Futility pruning: parent node (~5 Elo)
+                  if (   useFutility
+                      && lmrDepth < settings.parentFutilityDepth
+                      && !inCheck
+                      && ss->staticEval + settings.parentFutilityBase + settings.parentFutilitySlope * lmrDepth <= alpha
+                      &&  thisThread->mainHistory[us][from_to(move)]
+                        + (*contHist[0])[movedPiece][to_sq(move)]
+                        + (*contHist[1])[movedPiece][to_sq(move)]
+                        + (*contHist[3])[movedPiece][to_sq(move)] < settings.parentFutilityHistory)
+                      continue;
 
-              // Prune moves with negative SEE (~20 Elo)
-              if (useSeePruning && !pos.see_ge(move, Value(-(settings.quietSeeBase - std::min(lmrDepth, settings.quietSeeCap)) * lmrDepth * lmrDepth)))
-                  continue;
+                  // Prune moves with negative SEE (~20 Elo)
+                  if (useSeePruning && !pos.see_ge(move, Value(-(settings.quietSeeBase - std::min(lmrDepth, settings.quietSeeCap)) * lmrDepth * lmrDepth)))
+                      continue;
+              }
+              else if (useSeePruning && !pos.see_ge(move, Value(-settings.captureSeeMargin) * depth)) // (~25 Elo)
+                      continue;
           }
-          else if (useSeePruning && !pos.see_ge(move, Value(-settings.captureSeeMargin) * depth)) // (~25 Elo)
-                  continue;
       }
 
       // Step 14. Extensions (~75 Elo)
@@ -1160,6 +1167,13 @@ moves_loop: // When in check, search starts from here
       else if (   settings.useCaptureExtension
                && PieceValue[EG][pos.captured_piece()] > PawnValueEg
                && pos.non_pawn_material() <= 2 * RookValueMg)
+          extension = 1;
+
+      // A SEE-negative checking offer may receive one extra ply even when the
+      // ordinary safe-check extension rejects it. The ply bound prevents
+      // unbounded checking-extension chains; no material bonus is fabricated.
+      if (extend_sacrifice_check(settings.sacrificeCheckExtend, sacrificeCandidate,
+                                 givesCheck, inCheck, rootNode, ss->ply, depth))
           extension = 1;
 
       // Castling extension
@@ -1286,6 +1300,8 @@ moves_loop: // When in check, search starts from here
 
           if (preserveTacticalMove)
               r = tactical_lmr_reduction(r, settings.tacticalLmrPercent);
+          if (sacrificeCandidate)
+              r = sacrifice_lmr_reduction(r, settings.sacrificeDepthProtect);
 
           Depth d = clamp(newDepth - r, 1, newDepth);
 

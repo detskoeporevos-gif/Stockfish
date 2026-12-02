@@ -47,6 +47,12 @@ struct EngineSettings {
   uint64_t cacheRevision = 1;
   bool customizedEvaluation = false;
 
+#define CUSTOM_INT(field, name, value, lo, hi) int field = value;
+#define CUSTOM_BOOL(field, name, value) bool field = value;
+#include "custom_style_parameters.inc"
+#undef CUSTOM_INT
+#undef CUSTOM_BOOL
+
 #define TUNE_SCORE(field, name, mg, eg, lo, hi) Score field = make_score(mg, eg);
 #define TUNE_INT(field, name, value, lo, hi) int field = value;
 #define TUNE_BOOL(field, name, value) bool field = value;

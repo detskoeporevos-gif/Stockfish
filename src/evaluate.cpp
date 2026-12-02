@@ -413,6 +413,16 @@ namespace {
         score -= make_score(mgDanger, egDanger);
     }
 
+    // Experimental coordination: only count doubly attacked squares in the
+    // enemy king's ring when at least two attackers are present. The same
+    // symmetric rule applies to both colors, without changing piece values.
+    if (settings.attackCoordination && kingAttackersCount[Them] >= 2)
+    {
+        int squares = std::min(popcount(attackedBy2[Them] & kingRing[Us]), 4);
+        int attackers = std::min(kingAttackersCount[Them] - 1, 2);
+        score -= make_score(settings.attackCoordination * squares * attackers, 0);
+    }
+
     // Penalty when our king is on a pawnless flank
     if (!(pos.pieces(PAWN) & KingFlank[file_of(ksq)]))
         score -= settings.pawnlessFlank;

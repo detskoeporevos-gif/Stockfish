@@ -42,6 +42,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/engine_settings_test.py $exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/custom_style_test.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/tuning_uci_test.py $exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/export_uci_options.py $exe docs/engine-options.ru.md --check
@@ -52,7 +54,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path artifact | Out-Null
           Copy-Item build/Release/stockfish.exe artifact/stockfish-11-tactical-x64.exe
-          Copy-Item Readme.md, Copying.txt artifact/
+          Copy-Item Readme.md, Copying.txt, stockfish-setting.ini, stockfish-setting-full.ini artifact/
           Copy-Item -Recurse docs artifact/docs
           Copy-Item -Recurse experiments artifact/experiments
           git archive --format=zip --output=artifact/source.zip HEAD

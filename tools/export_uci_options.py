@@ -21,11 +21,12 @@ def catalog(executable):
         match = re.fullmatch(r"option name (.+) type (spin|check|string|combo|button)(?: (.*))?", line)
         if match:
             entries.append(match.groups())
-    if len(entries) < 600 or "uciok" not in result.stdout.splitlines():
-        raise RuntimeError("incomplete UCI option list")
+    if len(entries) != 73 or "uciok" not in result.stdout.splitlines():
+        raise RuntimeError(f"unexpected UCI option list: got {len(entries)}, expected 73")
     out = [
         "# Каталог параметров UCI", "",
-        f"Движок объявляет **{len(entries)} опций**. Таблица создана из команды `uci`:",
+        f"Движок объявляет **{len(entries)} опции**: 41 прежняя настройка профиля,",
+        "10 новых и 22 дополнительных служебных поля. Таблица создана из команды `uci`:",
         "это заводские значения и диапазоны, а не текущие значения загруженного профиля.",
         "Назначение групп, правила индексации и примеры описаны в",
         "[руководстве по настройкам](engine-settings.ru.md).", "",
