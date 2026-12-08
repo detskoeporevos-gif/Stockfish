@@ -54,8 +54,7 @@ jobs:
           python3 tools/serve_wasm.py --host 127.0.0.1 --port 8080 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
-          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" node tests/wasm_browser_test.cjs
-          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" node tests/wasm_auto_race_test.cjs
+          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" bash tests/run_wasm_browser_tests.sh
 
       - name: Package application and source
         run: |
@@ -73,8 +72,7 @@ jobs:
           python3 "$RUNNER_TEMP/wasm-package/serve_wasm.py" --host 127.0.0.1 --port 8081 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
-          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" BASE_URL=http://127.0.0.1:8081/ node tests/wasm_browser_test.cjs
-          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" BASE_URL=http://127.0.0.1:8081/ node tests/wasm_auto_race_test.cjs
+          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" BASE_URL=http://127.0.0.1:8081/ bash tests/run_wasm_browser_tests.sh
 
       - name: Upload WASM build
         id: artifact
