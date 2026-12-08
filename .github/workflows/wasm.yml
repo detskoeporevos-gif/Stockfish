@@ -42,6 +42,7 @@ jobs:
         run: |
           node tests/wasm_analysis_test.mjs
           node tests/wasm_game_tree_test.mjs
+          node tests/wasm_engine_client_test.mjs
           node tests/wasm_uci_test.cjs build/wasm src/stockfish
 
       - name: Test real browser and local file operations
@@ -54,6 +55,7 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" node tests/wasm_browser_test.cjs
+          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" node tests/wasm_auto_race_test.cjs
 
       - name: Package application and source
         run: |
@@ -72,6 +74,7 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" BASE_URL=http://127.0.0.1:8081/ node tests/wasm_browser_test.cjs
+          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" BASE_URL=http://127.0.0.1:8081/ node tests/wasm_auto_race_test.cjs
 
       - name: Upload WASM build
         id: artifact

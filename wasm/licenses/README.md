@@ -9,3 +9,9 @@ TypeScript source in `wasm/vendor/chessground/` (in the packaged archive under
 `vendor/chessground/` and `source/wasm/vendor/chessground/`). The embedded Cburnett piece art
 by Colin M. L. Burnett is GPLv2-or-later and is distributed here under GPLv3;
 see `wasm/vendor/README.md` for attribution and upstream sources.
+
+The independently written analysis interface was informed by the Lichess Lila
+analysis UI (https://github.com/lichess-org/lila, AGPL-3.0-or-later); Lila code
+is not included. The bundled Chessground component is a separate GPLv3-or-later
+project. See `source/docs/wasm.ru.md` in the archive for the inspected revision
+and details.

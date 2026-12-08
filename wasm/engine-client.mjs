@@ -51,11 +51,21 @@ export class EngineClient {
     const active = this.searching;
     if (!active) return;
     const info = parseUciInfo(data);
-    if (info) active.infos.set(info.pv[0], info);
+    if (info) {
+      const previous = active.infos.get(info.pv[0]);
+      if (!previous || info.depth >= previous.depth) active.infos.set(info.pv[0], info);
+      // UCI bounds and non-primary PVs have already been rejected. The caller
+      // must still validate the entire continuation in the correct position.
+      if (active.onInfo) {
+        try { active.onInfo({ ...info, bestmove: info.pv[0] }); }
+        catch (error) { console.error('Ошибка отображения анализа:', error); }
+      }
+    }
     if (data.startsWith('bestmove ')) {
       const bestmove = data.split(/\s+/)[1];
       const finalInfo = active.infos.get(bestmove);
       clearTimeout(active.timer);
+      clearTimeout(active.stopTimer);
       this.searching = null;
       if (!finalInfo) active.reject(new Error('Движок не вернул точную оценку с проверяемым продолжением для лучшего хода. Увеличьте время.'));
       else active.resolve({ ...finalInfo, bestmove });
@@ -71,6 +81,7 @@ export class EngineClient {
     this.files.clear();
     if (this.searching) {
       clearTimeout(this.searching.timer);
+      clearTimeout(this.searching.stopTimer);
       this.searching.reject(error);
       this.searching = null;
     }
@@ -148,14 +159,22 @@ export class EngineClient {
     return (await this.fileRequest('read-file', '/saved-profile.ini')).text;
   }
 
-  search(position, milliseconds, forcedMove = null) {
+  async newGame() {
+    if (this.searching) throw new Error('Нельзя начать новую партию во время поиска.');
+    const response = this.waitFor(line => line === 'readyok');
+    this.send('ucinewgame');
+    this.send('isready');
+    await response;
+  }
+
+  search(position, milliseconds, forcedMove = null, onInfo = null) {
     if (this.searching) throw new Error('Уже выполняется поиск.');
     if (!Number.isInteger(milliseconds) || milliseconds < 50 || milliseconds > 10000)
       throw new Error('Время поиска должно быть от 50 до 10000 мс.');
     if (forcedMove && !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(forcedMove)) throw new Error('Недопустимый ход для проверки.');
     this.send(position);
     return new Promise((resolve, reject) => {
-      const active = { resolve, reject, infos: new Map() };
+      const active = { resolve, reject, infos: new Map(), onInfo };
       active.timer = setTimeout(() => this.fail(new Error('Поиск не завершился. Поток остановлен.')), Math.max(30000, milliseconds * 6 + 10000));
       this.searching = active;
       // searchmoves must be last: SF11 reads the rest of the command as moves.
@@ -163,7 +182,16 @@ export class EngineClient {
     });
   }
 
-  stop() { if (!this.closed && this.searching) this.send('stop'); }
+  stop() {
+    const active = this.searching;
+    if (this.closed || !active || active.stopTimer) return;
+    // Do not let a non-responsive worker block all newer positions forever.
+    // Normal UCI completion is still bestmove, not readyok.
+    active.stopTimer = setTimeout(() => {
+      if (this.searching === active) this.fail(new Error('Движок не ответил на остановку поиска.'));
+    }, 5000);
+    this.send('stop');
+  }
 
   close() {
     if (this.closed) return;
@@ -173,7 +201,7 @@ export class EngineClient {
     for (const waiter of this.waiters.splice(0)) { clearTimeout(waiter.timer); waiter.reject(error); }
     for (const request of this.files.values()) { clearTimeout(request.timer); request.reject(error); }
     this.files.clear();
-    if (this.searching) { clearTimeout(this.searching.timer); this.searching.reject(error); this.searching = null; }
+    if (this.searching) { clearTimeout(this.searching.timer); clearTimeout(this.searching.stopTimer); this.searching.reject(error); this.searching = null; }
     this.worker.postMessage('quit');
     this.closed = true;
     // A stuck or already-disposed worker must not leak resources.

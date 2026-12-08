@@ -18,9 +18,13 @@ const el = Object.fromEntries(['board', 'board-column', 'position-title', 'turn-
   'profile-message', 'download-settings', 'settings-summary', 'analyze-position', 'analyze-all', 'analyze-one',
   'stop', 'status', 'progress-track', 'progress-bar', 'move-list', 'results-note', 'download', 'insight-content',
   'eval-bar', 'eval-white', 'eval-label', 'engine-score', 'engine-depth', 'engine-line', 'engine-line-label',
+  'engine-pv-score', 'engine-heading', 'auto-analysis', 'settings-toggle', 'fen-display', 'line-pgn',
   'promotion-dialog', 'promotion-cancel'].map(id => [id, $(id)]));
 const state = { tree: null, selected: null, recommendationFor: null, source: '', orientation: 'white', resultConfig: '', resultDescription: '',
-  customIni: null, customIniName: '', exportedIni: null, busy: false, readingFile: false, cancelled: false, engine: null, pendingPromotion: null };
+  customIni: null, customIniName: '', exportedIni: null, readingFile: false, pendingPromotion: null,
+  autoEnabled: true, engine: null, engineKey: '', engineTree: null, engineExport: null,
+  active: null, pending: null, draining: false, live: null, shownArrow: null,
+  boardNode: null, boardTree: null, boardOrientation: '', boardLocked: null, forceBoardReset: false };
 
 const ground = Chessground(el.board, {
   coordinates: true,
@@ -76,13 +80,25 @@ function qualityMark(title) {
 // rooted *before* its move: use it only at the parent, or show its validated
 // reply after the played move. Never draw that prior best move over the child.
 function engineView(current, position) {
+  if (isAutomaticGameOver(position.chess, position.game.positionKeys)) {
+    const reason = position.chess.isCheckmate() ? 'Мат. Партия окончена.' : 'Партия окончена вничью.';
+    return { score: null, depth: null, line: reason, lineLabel: 'ПАРТИЯ ОКОНЧЕНА', origin: 'Позиция завершена', arrow: null };
+  }
   const preferred = state.recommendationFor?.parent === current && state.recommendationFor.result
     ? state.recommendationFor : null;
-  if (!preferred && current.positionResult) {
-    const result = current.positionResult;
+  const live = state.live?.tree === state.tree && state.live.node === current ? state.live : null;
+  if (!preferred && (live || current.positionResult)) {
+    const result = live || current.positionResult;
     return { score: result.white, depth: result.search.depth, line: result.line,
-      lineLabel: 'ЛУЧШИЙ НАЙДЕННЫЙ ВАРИАНТ', origin: 'Расчёт текущей позиции', arrow: result.search.bestmove };
+      lineLabel: 'ЛУЧШИЙ НАЙДЕННЫЙ ВАРИАНТ', origin: live ? 'Текущий расчёт' : 'Расчёт текущей позиции', arrow: result.search.bestmove };
   }
+  // During a fresh automatic search do not substitute a result rooted in a
+  // different position, even for a moment. Cached results for this exact node
+  // may be displayed until the first new validated info arrives.
+  const searchingPosition = [state.pending, state.active].some(task =>
+    task && !task.cancelled && task.mode === 'auto' && task.tree === state.tree && task.node === current);
+  if (!preferred && searchingPosition) return { score: null, depth: null, line: 'Расчёт текущей позиции…',
+    lineLabel: 'ЛУЧШИЙ НАЙДЕННЫЙ ВАРИАНТ', origin: 'Локальный анализ', arrow: null };
   const evaluatedChild = preferred || current.children.find(child => child.result);
   if (evaluatedChild) {
     const result = evaluatedChild.result;
@@ -97,15 +113,20 @@ function engineView(current, position) {
       line: line || 'Продолжение после хода не найдено.', lineLabel: 'ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ',
       origin: 'Оценка сыгранного хода', arrow: line ? reply[0] : null };
   }
-  return { score: null, depth: null, line: 'Запустите анализ позиции, чтобы увидеть вариант.',
-    lineLabel: 'ЛУЧШИЙ НАЙДЕННЫЙ ВАРИАНТ', origin: 'Локальный анализ · не запущен', arrow: null };
+  return { score: null, depth: null, line: state.autoEnabled ? 'Ожидание анализа…' : 'Включите автоанализ или запустите расчёт.',
+    lineLabel: 'ЛУЧШИЙ НАЙДЕННЫЙ ВАРИАНТ', origin: state.autoEnabled ? 'Локальный анализ' : 'Автоанализ выключен', arrow: null };
 }
 function renderEngine(view) {
   const score = view.score;
   el['engine-score'].textContent = compactScore(score);
-  el['engine-depth'].textContent = score ? `${view.origin} · глубина ${view.depth}` : view.origin;
+  el['engine-pv-score'].textContent = compactScore(score);
+  el['engine-depth'].textContent = score ? `Глубина ${view.depth} · ${view.origin}` : view.origin;
+  el['engine-depth'].title = el['engine-depth'].textContent;
   el['engine-line-label'].textContent = view.lineLabel;
   el['engine-line'].textContent = view.line;
+  state.shownArrow = view.arrow || null;
+  el['engine-line'].disabled = !state.shownArrow || state.readingFile || !!state.pendingPromotion;
+  el['engine-line'].title = state.shownArrow ? 'Сыграть первый ход варианта' : view.line;
   let whitePart = .5;
   if (score) {
     whitePart = score.kind === 'mate' ? (score.value > 0 ? 1 : score.value < 0 ? 0 : .5)
@@ -117,8 +138,12 @@ function renderEngine(view) {
   el['eval-bar'].setAttribute('aria-label', score ? `Оценка со стороны белых: ${scoreText(score)}. ${view.origin}.` : 'Оценка пока недоступна');
   el['eval-bar'].title = score ? `${scoreText(score)} · оценка за белых` : 'Оценка появится после анализа';
 }
+function arrowShapes(view) {
+  return view.arrow && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(view.arrow)
+    ? [{ orig: view.arrow.slice(0, 2), dest: view.arrow.slice(2, 4), brush: 'paleBlue' }] : [];
+}
 function renderBoard(position, view) {
-  const current = state.selected, chess = position.chess, locked = state.busy || state.readingFile;
+  const current = state.selected, chess = position.chess, locked = state.readingFile;
   const automaticEnd = isAutomaticGameOver(chess, position.game.positionKeys);
   const destinations = new Map();
   if (!locked && !state.pendingPromotion && !automaticEnd && current.ply < MAX_PLIES) {
@@ -129,16 +154,25 @@ function renderBoard(position, view) {
     }
   }
   const turnColor = chess.turn() === 'w' ? 'white' : 'black';
-  const arrow = view.arrow && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(view.arrow)
-    ? [{ orig: view.arrow.slice(0, 2), dest: view.arrow.slice(2, 4), brush: 'paleBlue' }] : [];
-  ground.selectSquare(null);
-  ground.set({
-    fen: chess.fen(), orientation: state.orientation, turnColor,
-    check: chess.isCheck(), lastMove: current.move ? [current.move.from, current.move.to] : undefined,
-    movable: { color: destinations.size ? turnColor : undefined, dests: destinations },
-    drawable: { shapes: current.shapes, autoShapes: arrow },
-  });
+  const boardLocked = locked || !!state.pendingPromotion;
+  const boardChanged = state.boardNode !== current || state.boardTree !== state.tree
+    || state.boardOrientation !== state.orientation || state.boardLocked !== boardLocked || state.forceBoardReset;
+  if (boardChanged) {
+    ground.selectSquare(null);
+    ground.set({
+      fen: chess.fen(), orientation: state.orientation, turnColor,
+      check: chess.isCheck(), lastMove: current.move ? [current.move.from, current.move.to] : undefined,
+      movable: { color: destinations.size ? turnColor : undefined, dests: destinations },
+      drawable: { shapes: current.shapes, autoShapes: arrowShapes(view) },
+    });
+    state.boardNode = current; state.boardTree = state.tree; state.boardOrientation = state.orientation;
+    state.boardLocked = boardLocked; state.forceBoardReset = false;
+  } else ground.set({ drawable: { autoShapes: arrowShapes(view) } });
   el['board-column'].classList.toggle('flipped', state.orientation === 'black');
+  el['board-column'].classList.toggle('has-player-names', ['White', 'Black'].some(key => {
+    const name = state.tree.headers[key]; return name && name !== '?';
+  }));
+  el['fen-display'].value = chess.fen();
   el.board.setAttribute('aria-label', `Позиция ${current.move ? `после ${moveLabel(current.move)}` : 'в начале партии'}. FEN: ${chess.fen()}`);
   el['position-title'].textContent = current.move ? `После ${moveLabel(current.move)}` : 'Начальная позиция';
   let turn = chess.turn() === 'w' ? 'Ход белых' : 'Ход чёрных';
@@ -161,9 +195,11 @@ function renderBoard(position, view) {
   el['move-form'].querySelector('button').disabled = locked;
 }
 function setSelected(current, recommendationFor = null) {
-  if (!state.tree || !current || state.pendingPromotion) return;
+  if (!state.tree || !current || state.pendingPromotion || state.readingFile) return;
+  const changed = current !== state.selected;
   state.selected = current;
   state.recommendationFor = recommendationFor;
+  if (changed) { state.live = null; scheduleAuto(); }
   renderAll();
   const selected = el['move-list'].querySelector('.move-row.selected');
   if (selected) {
@@ -180,6 +216,7 @@ function renderLine(first, depth = 0) {
     const move = current.move, result = current.result;
     const button = node('button', `move-row${current === state.selected ? ' selected' : ''}`);
     button.type = 'button';
+    button.dataset.color = move.color;
     button.setAttribute('aria-pressed', String(current === state.selected));
     button.setAttribute('aria-label', `${moveLabel(move)}${result ? ` — ${result.comparison.title}` : ''}`);
     button.title = result ? `${moveLabel(move)} · ${result.comparison.title} · ${scoreText(result.playedWhite)} за белых` : moveLabel(move);
@@ -210,6 +247,8 @@ function renderMoves() {
   else el['move-list'].replaceChildren(node('p', 'move-list-empty', 'Сделайте первый ход на доске или загрузите PGN.'));
   el['move-list'].scrollTop = oldScroll;
   const line = lineThrough(current);
+  const pgn = pgnForLine(tree, line);
+  if (el['line-pgn'].value !== pgn) el['line-pgn'].value = pgn;
   el['move-counter'].textContent = `${current.ply} / ${line.length}`;
   el.first.disabled = el.previous.disabled = !current.parent;
   el.next.disabled = el.last.disabled = !current.children.length;
@@ -260,9 +299,18 @@ function renderAll() {
   const position = positionForNode(state.tree, state.selected), view = engineView(state.selected, position);
   renderBoard(position, view); renderEngine(view); renderMoves(); renderInsight();
 }
+// Engine info can arrive while a piece is selected or dragged. Updating only
+// the auto-arrow and the engine panel must not reset Chessground's selection.
+function renderLiveEngine() {
+  if (!state.tree || !state.selected) return;
+  const position = positionForNode(state.tree, state.selected), view = engineView(state.selected, position);
+  renderEngine(view);
+  ground.set({ drawable: { autoShapes: arrowShapes(view) } });
+}
 function resetTree(game, source) {
+  submitTask(null);
   state.tree = createTree(game); state.selected = state.tree.root; state.recommendationFor = null; state.source = source;
-  state.resultConfig = ''; state.resultDescription = '';
+  state.resultConfig = ''; state.resultDescription = ''; state.live = null;
   el['progress-track'].hidden = true;
   renderAll();
 }
@@ -275,6 +323,7 @@ function loadGame() {
     resetTree(game, el.pgn.value);
     el['pgn-hint'].textContent = isFen ? 'Позиция FEN загружена' : `Загружено: ${game.moves.length} полуходов · основной вариант`;
     status(isFen ? 'Позиция готова к анализу.' : 'Партия готова к анализу');
+    scheduleAuto();
     return true;
   } catch (error) {
     status(error.message || String(error), true);
@@ -282,80 +331,191 @@ function loadGame() {
   }
 }
 function updateControls() {
-  const locked = state.busy || state.readingFile;
+  const locked = state.readingFile;
   for (const id of ['pgn', 'pgn-file', 'sample', 'load', 'new-game', 'time', 'threads', 'profile', 'profile-file']) el[id].disabled = locked;
   el['download-settings'].disabled = locked || !state.exportedIni;
-  el.stop.hidden = !state.busy;
+  const tasks = [state.pending, state.active].filter(task => task && !task.cancelled);
+  el.stop.hidden = !tasks.some(task => task.mode !== 'auto');
+  el['engine-heading'].classList.toggle('computing', tasks.length > 0);
   renderAll();
 }
-function setBusy(busy) { state.busy = busy; updateControls(); }
 function clearResults() {
+  if (!state.tree) return;
   for (const item of state.tree.nodes) { item.result = null; item.positionResult = null; }
 }
-async function runAnalysis(mode) {
-  if (state.busy || state.readingFile) return;
-  if ((!state.tree || el.pgn.value !== state.source) && !loadGame()) return;
-  const current = state.selected;
-  if (mode === 'move' && !current.move) { status('Выберите ход в списке партии.', true); return; }
-  const selectedPosition = positionForNode(state.tree, current);
-  if (mode === 'position' && isAutomaticGameOver(selectedPosition.chess, selectedPosition.game.positionKeys)) {
-    status('Партия в этой позиции уже завершена.', true); return;
+function closeEngine() {
+  if (state.engine) state.engine.close();
+  state.engine = null; state.engineKey = ''; state.engineTree = null; state.engineExport = null;
+}
+
+// Only the newest requested position/task is retained. An old UCI search is
+// stopped and must report bestmove (or time out) before the next `position/go`.
+// Navigation and board input never wait for the worker. Every continuation and
+// result is guarded by the task identity as well as its tree and node.
+function submitTask(next) {
+  if (state.pending) state.pending.cancelled = true;
+  state.pending = next;
+  if (state.active && !state.active.cancelled) {
+    state.active.cancelled = true;
+    if (state.engine && state.engine.searching) state.engine.stop();
   }
-  if (!window.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined') {
-    status('Не включена изоляция COOP/COEP. Запустите приложение через serve_wasm.py, а не через file://.', true);
-    return;
-  }
+  state.live = null;
+  updateControls();
+  if (next && !state.draining) void drainTasks();
+}
+function checkTask(task) {
+  if (task.cancelled || task.tree !== state.tree || task.node !== state.selected) throw new Cancelled();
+}
+function makeTask(mode, current, position = positionForNode(state.tree, current)) {
+  if (mode === 'move' && !current.move) throw new Error('Выберите ход в списке партии.');
+  if ((mode === 'position' || mode === 'auto') && isAutomaticGameOver(position.chess, position.game.positionKeys))
+    throw new Error('Партия в этой позиции уже завершена.');
+  const line = mode === 'line' ? lineThrough(current) : pathTo(current);
+  const targets = mode === 'line' ? line : mode === 'move' ? [current] : [];
+  if (mode === 'line' && !targets.length) throw new Error('Сначала сделайте ход или загрузите партию.');
+  if (!window.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined')
+    throw new Error('Не включена изоляция COOP/COEP. Запустите приложение через serve_wasm.py, а не через file://.');
   const milliseconds = Number(el.time.value), threads = Number(el.threads.value), profile = el.profile.value;
-  if (profile === 'custom' && state.customIni === null) { status('Сначала загрузите файл профиля .ini.', true); return; }
+  if (profile === 'custom' && state.customIni === null) throw new Error('Сначала загрузите файл профиля .ini.');
+  const iniText = profile === 'custom' ? state.customIni : null;
+  const engineKey = JSON.stringify({ threads, profile, iniText });
+  const config = JSON.stringify({ milliseconds, threads, profile, iniText });
   const profileName = profile === 'hyper' ? 'Гипер-Таль' : profile === 'custom' ? 'свой профиль' : 'заводской профиль';
   const description = `${profileName}, ${(milliseconds / 1000).toLocaleString('ru-RU')} с/вариант, ${threads} пот.`;
-  const config = JSON.stringify({ milliseconds, threads, profile, customIni: profile === 'custom' ? state.customIni : null });
   if (state.resultConfig !== config) clearResults();
   state.resultConfig = config; state.resultDescription = description;
-  const line = mode === 'line' ? lineThrough(current) : pathTo(current);
-  const game = gameForLine(state.tree, line);
-  const targets = mode === 'line' ? line : mode === 'move' ? [current] : [];
-  if (mode === 'line' && !targets.length) { status('Сначала сделайте ход или загрузите партию.', true); renderAll(); return; }
-  for (const item of targets) item.result = null;
-  if (mode === 'position') current.positionResult = null;
-  state.cancelled = false; state.exportedIni = null;
-  setBusy(true);
-  el['progress-track'].hidden = false; el['progress-bar'].style.width = '0%';
-  status('Запускаем локальный движок…');
-  let completed = 0;
+  return { mode, tree: state.tree, node: current, position, line, targets,
+    game: gameForLine(state.tree, line), milliseconds, threads, profile, iniText, engineKey,
+    cancelled: false, failed: false, lastLiveAt: 0, liveDepth: 0 };
+}
+function scheduleAuto() {
+  if (!state.tree || !state.selected || state.readingFile || !state.autoEnabled) {
+    submitTask(null);
+    return;
+  }
+  const position = positionForNode(state.tree, state.selected);
+  if (isAutomaticGameOver(position.chess, position.game.positionKeys)) {
+    submitTask(null);
+    status('Партия завершена. В этой позиции поиск не запускается.');
+    return;
+  }
   try {
-    state.engine = new EngineClient();
-    await state.engine.initialize({ profile, threads, hash: 16, iniText: state.customIni });
-    if (state.cancelled) throw new Cancelled();
-    state.exportedIni = await state.engine.exportSettings();
-    if (state.cancelled) throw new Cancelled();
-    if (mode === 'position') {
-      status('Анализируем текущую позицию…');
-      const search = await state.engine.search(positionCommand(selectedPosition.game, selectedPosition.line.length), milliseconds);
-      if (state.cancelled) throw new Cancelled();
-      const variation = formatVariation(selectedPosition.game, selectedPosition.line.length, search.pv);
-      if (!variation) throw new Error('Движок вернул нелегальное продолжение. Увеличьте время расчёта.');
-      current.positionResult = { search, line: variation, white: toWhite(search.score, selectedPosition.chess.turn()) };
-      completed = 1;
-    } else {
-      for (const item of targets) {
-        const index = item.ply - 1;
-        status(`Анализируем ${moveLabel(item.move)} · ${completed} / ${targets.length}`);
-        item.result = await analyzeMove(state.engine, game, index, milliseconds, () => state.cancelled);
-        completed++;
-        el['progress-bar'].style.width = `${100 * completed / targets.length}%`;
-        renderAll();
-      }
-    }
-    el['progress-bar'].style.width = '100%';
-    status(mode === 'position' ? 'Готово: позиция проанализирована.' : `Готово: ${completed} из ${targets.length}. Выберите ход для подробностей.`);
+    const task = makeTask('auto', state.selected, position);
+    el['progress-track'].hidden = true;
+    submitTask(task);
+    status('Анализируем текущую позицию…');
   } catch (error) {
-    if (state.cancelled || error instanceof Cancelled) status(`Остановлено. Готово ${completed} из ${mode === 'position' ? 1 : targets.length}.`);
-    else status(error && error.message ? error.message : String(error), true);
+    submitTask(null);
+    status(error.message || String(error), true);
+  }
+}
+async function ensureEngine(task) {
+  if (!state.engine || state.engine.closed || state.engineKey !== task.engineKey) {
+    closeEngine();
+    const engine = new EngineClient();
+    state.engine = engine;
+    try {
+      await engine.initialize({ profile: task.profile, threads: task.threads, hash: 16, iniText: task.iniText });
+      state.engineKey = task.engineKey;
+      state.engineTree = task.tree;
+      state.engineExport = await engine.exportSettings();
+    } catch (error) {
+      if (state.engine === engine) closeEngine();
+      throw error;
+    }
+  } else if (state.engineTree !== task.tree) {
+    const engine = state.engine;
+    await engine.newGame();
+    if (state.engine === engine) state.engineTree = task.tree;
+  }
+  checkTask(task);
+  state.exportedIni = state.engineExport;
+  el['download-settings'].disabled = state.readingFile || !state.exportedIni;
+  return state.engine;
+}
+function liveInfo(task, search) {
+  if (task.cancelled || state.active !== task || task.tree !== state.tree || task.node !== state.selected) return;
+  const now = performance.now();
+  if (search.depth < task.liveDepth || (state.live && now - task.lastLiveAt < 80)) return;
+  const position = task.position;
+  const line = formatVariation(position.game, position.line.length, search.pv);
+  if (!line) return; // Never show an illegal or truncated PV as a valid result.
+  task.lastLiveAt = now; task.liveDepth = search.depth;
+  state.live = { task, tree: task.tree, node: task.node, search, line, white: toWhite(search.score, position.chess.turn()) };
+  renderLiveEngine();
+}
+async function executeTask(task) {
+  const engine = await ensureEngine(task);
+  checkTask(task);
+  if (task.mode === 'auto' || task.mode === 'position') {
+    const position = task.position;
+    status('Анализируем текущую позицию…');
+    const search = await engine.search(positionCommand(position.game, position.line.length), task.milliseconds, null,
+      info => liveInfo(task, info));
+    checkTask(task);
+    const line = formatVariation(position.game, position.line.length, search.pv);
+    if (!line) throw new Error('Движок вернул нелегальное продолжение. Увеличьте время расчёта.');
+    task.node.positionResult = { search, line, white: toWhite(search.score, position.chess.turn()) };
+    state.live = null;
+    if (task.mode === 'position') el['progress-bar'].style.width = '100%';
+    status('Готово: позиция проанализирована.');
+    renderAll();
+  } else {
+    let completed = 0;
+    for (const item of task.targets) {
+      checkTask(task);
+      status(`Анализируем ${moveLabel(item.move)} · ${completed} / ${task.targets.length}`);
+      const result = await analyzeMove(engine, task.game, item.ply - 1, task.milliseconds, () => task.cancelled);
+      checkTask(task);
+      item.result = result;
+      completed++;
+      el['progress-bar'].style.width = `${100 * completed / task.targets.length}%`;
+      renderAll();
+    }
+    status(`Готово: ${completed} из ${task.targets.length}. Выберите ход для подробностей.`);
+  }
+}
+async function drainTasks() {
+  if (state.draining) return;
+  state.draining = true;
+  try {
+    while (state.pending) {
+      const task = state.pending;
+      state.pending = null; state.active = task;
+      updateControls();
+      try {
+        await executeTask(task);
+      } catch (error) {
+        task.failed = true;
+        if (state.engine && (state.engine.closed || (!task.cancelled && !(error instanceof Cancelled)))) closeEngine();
+        if (!task.cancelled && !(error instanceof Cancelled)) status(error.message || String(error), true);
+      } finally {
+        if (state.live?.task === task) state.live = null;
+        state.active = null;
+        updateControls();
+      }
+      // Manual comparison suspends auto analysis. Resume on the same position
+      // afterwards; a new user action always replaces the queued task instead.
+      if (!task.cancelled && !task.failed && task.mode !== 'auto' && state.autoEnabled
+          && task.tree === state.tree && task.node === state.selected && !state.pending) scheduleAuto();
+    }
   } finally {
-    if (state.engine) state.engine.close();
-    state.engine = null;
-    setBusy(false);
+    state.draining = false;
+    if (!state.autoEnabled && !state.pending) closeEngine();
+    updateControls();
+  }
+}
+function runAnalysis(mode) {
+  if (state.readingFile || state.pendingPromotion || !state.tree) return;
+  try {
+    const task = makeTask(mode, state.selected);
+    for (const item of task.targets) item.result = null;
+    if (mode === 'position') task.node.positionResult = null;
+    el['progress-track'].hidden = false; el['progress-bar'].style.width = '0%';
+    submitTask(task);
+    status('Запускаем локальный движок…');
+  } catch (error) {
+    status(error.message || String(error), true);
   }
 }
 function downloadText(text, filename, type = 'text/plain') {
@@ -395,19 +555,25 @@ function downloadReport() {
 }
 function commitMove(parent, input) {
   try {
-    if (state.busy || state.readingFile || parent !== state.selected) { renderAll(); return; }
+    if (state.readingFile || parent !== state.selected) { renderAll(); return; }
     const count = state.tree.nodes.length, next = playMove(state.tree, parent, input);
     state.selected = next;
     state.recommendationFor = null;
+    state.live = null;
     status(state.tree.nodes.length === count ? `Переход: ${moveLabel(next.move)}.` : `Добавлен ход ${moveLabel(next.move)}. Исходная линия сохранена.`);
+    scheduleAuto();
     renderAll();
   } catch (error) {
+    state.forceBoardReset = true;
     status(error.message || String(error), true);
     renderAll();
   }
 }
 function onBoardMove(from, to) {
-  if (state.busy || state.readingFile || state.pendingPromotion) { renderAll(); return; }
+  // Chessground has already moved the piece visually; restore it if a move or
+  // promotion is rejected, without disturbing normal live engine updates.
+  state.forceBoardReset = true;
+  if (state.readingFile || state.pendingPromotion) { renderAll(); return; }
   const parent = state.selected;
   const candidates = legalMoves(state.tree, parent).filter(move => move.from === from && move.to === to);
   if (!candidates.length) { status('Недопустимый ход в этой позиции.', true); renderAll(); return; }
@@ -434,10 +600,11 @@ function finishPromotion(promotion) {
 el.sample.addEventListener('click', () => { el.pgn.value = SAMPLE; loadGame(); });
 el.load.addEventListener('click', loadGame);
 el['new-game'].addEventListener('click', () => {
-  if (state.busy || state.readingFile) return;
+  if (state.readingFile) return;
   el.pgn.value = ''; resetTree(emptyGame(), '');
   el['pgn-hint'].textContent = 'Основной вариант · обычные шахматы';
   status('Новая партия. Сделайте ход на доске.');
+  scheduleAuto();
 });
 el.pgn.addEventListener('input', () => {
   if (el.pgn.value !== state.source) { el['pgn-hint'].textContent = 'Текст изменён — откройте партию или позицию.'; status('Текст изменён.'); }
@@ -447,12 +614,12 @@ el.pgn.addEventListener('input', () => {
 el['pgn-file'].addEventListener('change', async event => {
   const file = event.target.files[0];
   if (!file) return;
-  state.readingFile = true; updateControls(); status('Читаем файл PGN…');
+  state.readingFile = true; submitTask(null); status('Читаем файл PGN…');
   try {
     if (file.size > 2_000_000) throw new Error('Файл слишком большой.');
     el.pgn.value = await file.text(); loadGame();
   } catch (error) { status(error.message || 'Не удалось прочитать файл.', true); }
-  finally { event.target.value = ''; state.readingFile = false; updateControls(); }
+  finally { event.target.value = ''; state.readingFile = false; scheduleAuto(); updateControls(); }
 });
 function invalidateSettingsDownload() {
   state.exportedIni = null; el['download-settings'].disabled = true;
@@ -460,28 +627,39 @@ function invalidateSettingsDownload() {
 function updateSettingsSummary() {
   el['settings-summary'].textContent = `${(Number(el.time.value) / 1000).toLocaleString('ru-RU')} с на вариант · ${el.threads.selectedOptions[0].textContent}`;
 }
+function settingsChanged() {
+  clearResults(); state.resultConfig = ''; state.resultDescription = ''; state.live = null;
+  scheduleAuto();
+  renderAll();
+}
 el['profile-file'].addEventListener('change', async event => {
   const file = event.target.files[0];
   if (!file) return;
-  state.readingFile = true; updateControls(); status('Читаем профиль…');
+  state.readingFile = true; submitTask(null); status('Читаем профиль…');
+  let changed = false;
   try {
     if (file.size > 2 * 1024 * 1024) throw new Error('Профиль слишком большой: максимум 2 МиБ.');
     state.customIni = await file.text(); state.customIniName = file.name;
-    el.profile.value = 'custom';
+    el.profile.value = 'custom'; changed = true;
     el['profile-message'].textContent = `Выбран файл: ${state.customIniName}. Он проверяется движком при запуске анализа.`;
     invalidateSettingsDownload();
     status('Профиль готов к загрузке в движок.');
   } catch (error) { status(error.message || 'Не удалось прочитать профиль.', true); }
-  finally { event.target.value = ''; state.readingFile = false; updateControls(); }
+  finally {
+    event.target.value = ''; state.readingFile = false;
+    if (changed) settingsChanged(); else scheduleAuto();
+    updateControls();
+  }
 });
 el.profile.addEventListener('change', () => {
   invalidateSettingsDownload();
   el['profile-message'].textContent = el.profile.value === 'custom'
     ? (state.customIni === null ? 'Сначала загрузите файл .ini.' : `Выбран файл: ${state.customIniName}. Он проверяется движком при запуске анализа.`)
     : 'Для сравнения каждого хода отдельно рассчитываются лучший и сыгранный варианты.';
+  settingsChanged();
 });
-el.time.addEventListener('change', updateSettingsSummary);
-el.threads.addEventListener('change', () => { invalidateSettingsDownload(); updateSettingsSummary(); });
+el.time.addEventListener('change', () => { updateSettingsSummary(); settingsChanged(); });
+el.threads.addEventListener('change', () => { invalidateSettingsDownload(); updateSettingsSummary(); settingsChanged(); });
 el['download-settings'].addEventListener('click', () => {
   if (state.exportedIni) downloadText(state.exportedIni, 'stockfish-setting.ini');
 });
@@ -491,20 +669,42 @@ el.next.addEventListener('click', () => setSelected(state.selected.children[0]))
 el.last.addEventListener('click', () => { const line = lineThrough(state.selected); setSelected(line.at(-1) || state.tree.root); });
 function flipBoard() { state.orientation = state.orientation === 'white' ? 'black' : 'white'; renderAll(); }
 el.flip.addEventListener('click', flipBoard);
+el['settings-toggle'].addEventListener('click', () => {
+  const details = $('settings-details');
+  details.open = !details.open;
+  if (details.open) details.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
+el['auto-analysis'].addEventListener('change', () => {
+  state.autoEnabled = el['auto-analysis'].checked;
+  if (state.autoEnabled) scheduleAuto();
+  else {
+    submitTask(null);
+    el['progress-track'].hidden = true;
+    status('Автоанализ выключен.');
+    // If startup/configuration is still pending, abort it promptly too.
+    if (state.engine && !state.engine.searching) closeEngine();
+    updateControls();
+  }
+});
+el['engine-line'].addEventListener('click', () => {
+  const move = state.shownArrow;
+  if (move && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move))
+    commitMove(state.selected, { from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });
+});
 el['analyze-position'].addEventListener('click', () => runAnalysis('position'));
 el['analyze-all'].addEventListener('click', () => runAnalysis('line'));
 el['analyze-one'].addEventListener('click', () => runAnalysis('move'));
 el.stop.addEventListener('click', () => {
-  state.cancelled = true;
-  status('Останавливаем анализ…');
-  if (state.engine && state.engine.searching) state.engine.stop();
-  else if (state.engine) state.engine.close();
+  submitTask(null);
+  el['progress-track'].hidden = true;
+  if (state.autoEnabled) scheduleAuto();
+  else status('Остановлено.');
 });
 el.download.addEventListener('click', downloadReport);
 el['download-pgn'].addEventListener('click', () => downloadText(pgnForLine(state.tree, lineThrough(state.selected)), 'stockfish-line.pgn', 'application/x-chess-pgn'));
 el['move-form'].addEventListener('submit', event => {
   event.preventDefault();
-  if (state.busy || state.readingFile || state.pendingPromotion) return;
+  if (state.readingFile || state.pendingPromotion) return;
   const text = el['move-input'].value.trim();
   if (!text) return;
   const coordinate = text.toLowerCase().match(/^([a-h][1-8])([a-h][1-8])([qrbn])?$/);
@@ -516,6 +716,16 @@ el['move-form'].addEventListener('submit', event => {
 el['promotion-dialog'].querySelectorAll('[data-promotion]').forEach(button => button.addEventListener('click', () => finishPromotion(button.dataset.promotion)));
 el['promotion-cancel'].addEventListener('click', () => finishPromotion(null));
 el['promotion-dialog'].addEventListener('cancel', event => { event.preventDefault(); finishPromotion(null); });
+let lastWheelAt = 0;
+el.board.addEventListener('wheel', event => {
+  if (event.ctrlKey || event.altKey || event.metaKey || !event.deltaY || state.pendingPromotion || state.readingFile) return;
+  const target = event.deltaY > 0 ? state.selected.children[0] : state.selected.parent;
+  if (!target) return;
+  event.preventDefault();
+  const now = performance.now();
+  if (now - lastWheelAt < 160) return;
+  lastWheelAt = now; setSelected(target);
+}, { passive: false });
 document.addEventListener('keydown', event => {
   if (state.pendingPromotion || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)
       || event.target.isContentEditable || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -524,6 +734,13 @@ document.addEventListener('keydown', event => {
   else if (event.key === 'Home') { event.preventDefault(); setSelected(state.tree.root); }
   else if (event.key === 'End') { event.preventDefault(); const line = lineThrough(state.selected); setSelected(line.at(-1) || state.tree.root); }
   else if (event.key.toLowerCase() === 'f') { event.preventDefault(); flipBoard(); }
+  else if (event.key.toLowerCase() === 'l') {
+    event.preventDefault(); el['auto-analysis'].checked = !el['auto-analysis'].checked;
+    el['auto-analysis'].dispatchEvent(new Event('change', { bubbles: true }));
+  }
 });
-el.pgn.value = SAMPLE;
-loadGame();
+window.addEventListener('pagehide', () => { submitTask(null); closeEngine(); });
+window.addEventListener('pageshow', event => { if (event.persisted) scheduleAuto(); });
+el.pgn.value = '';
+resetTree(emptyGame(), '');
+scheduleAuto();

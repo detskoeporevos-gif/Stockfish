@@ -58,11 +58,109 @@ async function downloaded(page, selector) {
     page.on('request', request => { if (!request.url().startsWith(origin + '/') && !request.url().startsWith('blob:') && !request.url().startsWith('data:')) externalRequests.push(request.url()); });
     await page.goto(base, { waitUntil: 'networkidle' });
     assert.equal(await page.evaluate(() => crossOriginIsolated), true, 'COOP/COEP required');
-    assert.equal(await page.locator('.move-row').count(), 7);
+    assert.equal(await page.locator('.move-row').count(), 0, 'the analysis board starts with a new game');
     assert.equal(await page.locator('cg-board piece').count(), 32);
     assert.equal(await page.locator('coords.ranks coord').count(), 8);
     assert.equal(await page.locator('coords.files coord').count(), 8);
     assert.match(await page.locator('#board').getAttribute('aria-label'), /начале партии.*FEN/);
+    const desktopBoard = await page.locator('#board').boundingBox(), desktopGauge = await page.locator('#eval-bar').boundingBox();
+    const desktopEngine = await page.locator('#engine-heading').boundingBox();
+    assert.ok(desktopGauge.x >= desktopBoard.x + desktopBoard.width && desktopEngine.x >= desktopGauge.x + desktopGauge.width,
+      'desktop layout must place the gauge and engine to the right of the board');
+    assert.ok(Math.abs(desktopEngine.y - desktopBoard.y) < 5);
+    assert.equal(await page.locator('#auto-analysis').isChecked(), true);
+    await completed(page);
+    assert.match(await page.locator('#engine-depth').innerText(), /Глубина \d+.*Расчёт текущей позиции/);
+    assert.equal(await page.locator('#engine-line').isEnabled(), true, 'clicking a legal PV should play its first move');
+    await page.click('#engine-line');
+    assert.doesNotMatch(await page.locator('#position-title').innerText(), /Начальная позиция/);
+    await completed(page);
+
+    // Rapid moves are accepted while searching; stale UCI info/results from an
+    // older node must never be rendered for the newly selected position.
+    await page.locator('#settings-toggle').click();
+    await page.selectOption('#time', '2000');
+    await page.click('#new-game');
+    await page.locator('.move-entry summary').click();
+    const rapid = await page.evaluate(() => {
+      const form = document.querySelector('#move-form'), input = document.querySelector('#move-input');
+      return ['e4', 'e5', 'Nf3'].map(move => {
+        input.value = move; form.requestSubmit();
+        return { title: document.querySelector('#position-title').textContent,
+          score: document.querySelector('#engine-score').textContent,
+          fen: document.querySelector('#fen-display').value };
+      });
+    });
+    assert.match(rapid[0].title, /1\. e4/);
+    assert.match(rapid[1].title, /1\.\.\. e5/);
+    assert.match(rapid[2].title, /2\. Nf3/);
+    assert.deepEqual(rapid.map(x => x.score), ['—', '—', '—'], 'no score from a prior position may flash during rapid moves');
+    await completed(page, 60000);
+    assert.match(await page.locator('#fen-display').inputValue(), / b /);
+    assert.match(await page.locator('#line-pgn').inputValue(), /1\. e4 e5 2\. Nf3/);
+    const legalPv = await page.evaluate(async () => {
+      const { Chess } = await import('./vendor/chess.mjs');
+      const chess = new Chess(document.querySelector('#fen-display').value);
+      const first = document.querySelector('#engine-line').textContent.replace(/^\d+\.(?:\.\.)?\s*/, '').split(/\s+/)[0];
+      try { return !!chess.move(first); } catch (_) { return false; }
+    });
+    assert.equal(legalPv, true, 'the displayed PV must start in the selected position');
+
+    // Streaming updates do not deselect a piece while the user is moving it.
+    await page.selectOption('#time', '5000');
+    await clickSquare(page, 'b8');
+    await page.waitForFunction(() => document.querySelectorAll('cg-board square.move-dest').length > 0);
+    await page.waitForTimeout(500);
+    // A settings restart and the final bestmove render must not deselect it either.
+    await page.selectOption('#time', '200');
+    await completed(page);
+    await clickSquare(page, 'c6');
+    await page.waitForFunction(() => document.querySelector('#position-title').textContent.includes('2... Nc6'));
+    await page.selectOption('#time', '5000');
+    await page.click('#analyze-one');
+    await page.waitForFunction(() => !document.querySelector('#stop').hidden);
+    await page.evaluate(() => { const input = document.querySelector('#move-input'); input.value = 'Bc4'; document.querySelector('#move-form').requestSubmit(); });
+    await page.waitForFunction(() => document.querySelector('#position-title').textContent.includes('3. Bc4'));
+    assert.equal(await page.locator('#stop').isHidden(), true, 'changing position cancels manual analysis and resumes automatic analysis');
+    await page.uncheck('#auto-analysis');
+    assert.match(await page.locator('#status').innerText(), /Автоанализ выключен/);
+    await page.evaluate(() => { const input = document.querySelector('#move-input'); input.value = 'd6'; document.querySelector('#move-form').requestSubmit(); });
+    assert.match(await page.locator('#position-title').innerText(), /3\.\.\. d6/);
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('#engine-score').innerText(), '—');
+    assert.equal(await page.locator('#engine-heading').evaluate(el => el.classList.contains('computing')), false);
+    await page.selectOption('#time', '200');
+    await page.check('#auto-analysis');
+    await completed(page);
+    await page.selectOption('#time', '5000');
+    await dragMove(page, 'd2', 'd4');
+    await page.waitForFunction(() => document.querySelector('#position-title').textContent.includes('4. d4'));
+    await page.selectOption('#time', '200');
+    await completed(page);
+    await page.selectOption('#threads', '2');
+    await completed(page);
+    assert.match((await downloaded(page, '#download-settings')).text, /Threads=2/);
+    await page.selectOption('#threads', '1');
+    await completed(page);
+
+    // A checkmated position cancels any outstanding search and starts none.
+    await page.locator('#import-details summary').click();
+    await page.click('#sample');
+    await page.click('#last');
+    assert.match(await page.locator('#turn-label').innerText(), /Мат/);
+    assert.match(await page.locator('#status').innerText(), /Партия завершена/);
+    assert.equal(await page.locator('#engine-line').isDisabled(), true);
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('#engine-heading').evaluate(el => el.classList.contains('computing')), false);
+
+    // The remaining checks exercise explicit move/line analysis with the
+    // automatic switch off, as well as the full imported sample game.
+    await page.uncheck('#auto-analysis');
+    await page.click('#sample');
+    await page.locator('#import-details summary').click();
+    await page.locator('#settings-details summary').click();
+    await page.locator('.move-entry summary').click();
+    assert.equal(await page.locator('.move-row').count(), 7);
 
     // The actual Chessground supports right-drag arrows, click moves, legal
     // destinations, last-move highlights, and keeps drawings per position.
@@ -127,7 +225,7 @@ async function downloaded(page, selector) {
     await page.click('#analyze-position');
     await completed(page);
     assert.match(await page.locator('#engine-score').innerText(), /^[+−]?[\d#]/);
-    assert.match(await page.locator('#engine-depth').innerText(), /Расчёт текущей позиции.*глубина/);
+    assert.match(await page.locator('#engine-depth').innerText(), /Глубина \d+.*Расчёт текущей позиции/);
     assert.ok((await page.locator('#engine-line').innerText()).length > 3);
     await page.waitForFunction(() => document.querySelectorAll('.cg-shapes > g line').length > 0);
     await page.locator('.move-row').first().click();
@@ -168,13 +266,20 @@ async function downloaded(page, selector) {
     await page.locator('.move-row').last().click();
     assert.match(await page.locator('#insight-content').innerText(), /Мат: победили белые/);
 
-    // Board edits are disabled while a search is running, but it can be stopped.
+    // Board edits remain available while a manual search is running. Moving
+    // cancels that search rather than attaching its result to the new node.
     await page.selectOption('#time', '10000');
     await page.locator('.move-row').first().click();
     await page.click('#analyze-one');
     await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Анализируем'), null, { timeout: 30000 });
     await clickMove(page, 'c7', 'c5');
-    assert.equal(await page.locator('.move-row').count(), 7);
+    await page.waitForFunction(() => document.querySelector('#position-title').textContent.includes('1... c5'));
+    assert.equal(await page.locator('.move-row').count(), 8);
+    assert.equal(await page.locator('#stop').isHidden(), true);
+    // A manual search can also be stopped explicitly with auto analysis off.
+    await page.locator('.move-row').first().click();
+    await page.click('#analyze-one');
+    await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Анализируем'), null, { timeout: 30000 });
     await page.click('#stop');
     await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Остановлено'), null, { timeout: 20000 });
 
@@ -292,6 +397,17 @@ async function downloaded(page, selector) {
     assert.match(await page.locator('#position-title').innerText(), /1\. e4/);
     await page.keyboard.press('f');
     assert.match(await page.locator('#board').getAttribute('class'), /orientation-black/);
+    await page.keyboard.press('l');
+    assert.equal(await page.locator('#auto-analysis').isChecked(), true);
+    await page.keyboard.press('l');
+    assert.equal(await page.locator('#auto-analysis').isChecked(), false);
+    const boardCenter = await coords(page, 'e4');
+    await page.mouse.move(boardCenter.x, boardCenter.y);
+    await page.mouse.wheel(0, -100);
+    await page.waitForFunction(() => document.querySelector('#position-title').textContent.includes('Начальная позиция'));
+    await page.waitForTimeout(200);
+    await page.mouse.wheel(0, 100);
+    await page.waitForFunction(() => document.querySelector('#position-title').textContent.includes('1. e4'));
 
     const fileChecks = await page.evaluate(async () => {
       const worker = new Worker('engine-worker.js'), waiting = [];
@@ -349,6 +465,10 @@ async function downloaded(page, selector) {
 
     const mobile = await browser.newPage({ viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true });
     await mobile.goto(base, { waitUntil: 'networkidle' });
+    const mobileBoard = await mobile.locator('#board').boundingBox(), mobileNav = await mobile.locator('.nav').boundingBox();
+    const mobileEngine = await mobile.locator('#engine-heading').boundingBox();
+    assert.ok(mobileNav.y >= mobileBoard.y + mobileBoard.height && mobileEngine.y >= mobileNav.y + mobileNav.height,
+      'mobile layout must place navigation then engine below the board');
     const a = await coords(mobile, 'e2'), b = await coords(mobile, 'e4');
     await mobile.touchscreen.tap(a.x, a.y);
     await mobile.touchscreen.tap(b.x, b.y);

@@ -16,10 +16,11 @@ Stockfish with it.
 This fork also includes a local browser prototype for PGN/FEN analysis and a
 multithreaded WebAssembly build of the same modified engine. Its interactive
 board uses Lichess's GPL-3.0-or-later [Chessground](https://github.com/lichess-org/chessground),
-with chess.js for rules and Stockfish 11 Tactical for calculation. Users can
-explore variations, compare moves and save reports. Explanations are conservative
-and fact-based, not a full Chess.com-style coach. The app is not affiliated
-with Lichess. Build, hosting, licenses, privacy, UCI, profiles and limitations
+with chess.js for rules and Stockfish 11 Tactical for calculation. Its
+Lichess-inspired analysis layout automatically evaluates each selected position;
+users can explore variations, compare moves and save reports. Explanations are
+conservative and fact-based, not a full Chess.com-style coach. The app is not
+affiliated with Lichess. Build, hosting, licenses, privacy, UCI, profiles and limitations
 are documented in [Russian](docs/wasm.ru.md).
 
 ## Tactical-analysis variant
