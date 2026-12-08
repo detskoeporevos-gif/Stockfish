@@ -4,3 +4,8 @@ LLVM libc++, libc++abi, and compiler-rt. These notices are copied unmodified
 from their corresponding files in that Emscripten release. Stockfish itself is
 licensed under GPLv3 or later; see the repository's `Copying.txt`. The PGN
 library chess.js has its own BSD-2-Clause notice in `wasm/vendor/chess.LICENSE`.
+The Chessground board UI is GPLv3-or-later; see its license and corresponding
+TypeScript source in `wasm/vendor/chessground/` (in the packaged archive under
+`vendor/chessground/` and `source/wasm/vendor/chessground/`). The embedded Cburnett piece art
+by Colin M. L. Burnett is GPLv2-or-later and is distributed here under GPLv3;
+see `wasm/vendor/README.md` for attribution and upstream sources.

@@ -1,7 +1,7 @@
 // Chess facts and conservative, template-based explanations. No external API.
 import { Chess } from './vendor/chess.mjs';
 
-const MAX_PLIES = 400;
+export const MAX_PLIES = 400;
 const MAX_PGN_CHARS = 1_000_000;
 const PIECE_POINTS = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const PIECES = { p: 'пешка', n: 'конь', b: 'слон', r: 'ладья', q: 'ферзь', k: 'король' };
@@ -16,6 +16,7 @@ function opponentGenitive(color) { return color === 'w' ? 'чёрных' : 'бе
 // move generator. This checks useful necessary conditions, not reachability
 // from the normal starting position or the history before a custom FEN.
 function validateStart(fen) {
+  if (fen.length > 256) throw new Error('Слишком длинная FEN: максимум 256 символов.');
   const fields = fen.trim().split(/\s+/);
   // Keep counters representable by the engine even for hostile input.
   if (fields.length !== 6 || !/^\d+$/.test(fields[4]) || !/^\d+$/.test(fields[5])
@@ -57,6 +58,16 @@ function validateStart(fen) {
   return chess;
 }
 
+// A standalone FEN is useful for analysis before any move has been played.
+// Apply the same engine-safety checks used for a PGN starting position.
+export function parsePosition(fen) {
+  if (typeof fen !== 'string' || !fen.trim()) throw new Error('Вставьте позицию в формате FEN.');
+  let chess;
+  try { chess = validateStart(fen); }
+  catch (error) { throw new Error(`Не удалось прочитать FEN: ${error.message}`); }
+  return { headers: {}, initialFen: chess.fen(), moves: [], positionKeys: [repetitionKey(chess)] };
+}
+
 export function parseGame(pgn) {
   if (typeof pgn !== 'string' || !pgn.trim()) throw new Error('Вставьте текст партии в формате PGN.');
   if (pgn.length > MAX_PGN_CHARS) throw new Error('PGN слишком большой: максимум 1 миллион символов.');
@@ -79,10 +90,7 @@ export function parseGame(pgn) {
   const replay = validateStart(initialFen);
   const normalized = [], positionKeys = [repetitionKey(replay)];
   for (const original of moves) {
-    const currentKey = positionKeys[positionKeys.length - 1];
-    const repetitions = positionKeys.filter(key => key === currentKey).length;
-    if (replay.isCheckmate() || replay.isStalemate() || replay.isInsufficientMaterial()
-        || repetitions >= 5 || Number(replay.fen().split(' ')[4]) >= 150)
+    if (isAutomaticGameOver(replay, positionKeys))
       throw new Error('PGN содержит ходы после окончания партии.');
     if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(original.lan || ''))
       throw new Error('PGN содержит недопустимый или пустой ход.');
@@ -90,20 +98,34 @@ export function parseGame(pgn) {
     try { move = replay.move({ from: original.from, to: original.to, promotion: original.promotion }); }
     catch (_) { throw new Error(`Недопустимый ход: ${original.san}`); }
     if (!move) throw new Error(`Недопустимый ход: ${original.san}`);
-    normalized.push({
-      color: move.color, from: move.from, to: move.to, piece: move.piece,
-      captured: move.captured, promotion: move.promotion, flags: move.flags,
-      san: move.san, lan: move.lan, before: move.before, after: move.after,
-      number: Number(move.before.split(' ')[5]),
-    });
+    normalized.push(normalizeMove(move));
     positionKeys.push(repetitionKey(replay));
   }
   return { headers, initialFen, moves: normalized, positionKeys };
 }
 
+export function normalizeMove(move) {
+  return {
+    color: move.color, from: move.from, to: move.to, piece: move.piece,
+    captured: move.captured, promotion: move.promotion, flags: move.flags,
+    san: move.san, lan: move.lan, before: move.before, after: move.after,
+    number: Number(move.before.split(' ')[5]),
+  };
+}
+
 // Repetition depends on legal en-passant availability, side and castling,
 // not the move counters. chess.js's fen() omits a pinned en-passant capture.
-function repetitionKey(chess) { return chess.fen().split(' ').slice(0, 4).join(' '); }
+export function repetitionKey(chess) { return chess.fen().split(' ').slice(0, 4).join(' '); }
+
+// Threefold/50 moves can be claimed but are not automatic. Keep this shared
+// between PGN validation and interactive variations so neither silently stops
+// a still-playable game or sends moves after a forced ending to Stockfish.
+export function isAutomaticGameOver(chess, positionKeys) {
+  const currentKey = positionKeys[positionKeys.length - 1];
+  const repetitions = positionKeys.filter(key => key === currentKey).length;
+  return chess.isCheckmate() || chess.isStalemate() || chess.isInsufficientMaterial()
+    || repetitions >= 5 || Number(chess.fen().split(' ')[4]) >= 150;
+}
 
 // Replay from the actual initial position to retain repetition history. A FEN
 // alone contains the 50-move counter but not prior occurrences of a position.

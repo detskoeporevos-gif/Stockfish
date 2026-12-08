@@ -13,11 +13,14 @@ Stockfish with it.
 
 ## Browser / WebAssembly
 
-This fork also includes a local browser prototype for PGN analysis and a
-multithreaded WebAssembly build of the same modified engine. It compares moves
-with searched alternatives and provides conservative, fact-based explanations;
-it is not a full Chess.com-style coach. Build, hosting, privacy, UCI, profiles,
-and limitations are documented in [Russian](docs/wasm.ru.md).
+This fork also includes a local browser prototype for PGN/FEN analysis and a
+multithreaded WebAssembly build of the same modified engine. Its interactive
+board uses Lichess's GPL-3.0-or-later [Chessground](https://github.com/lichess-org/chessground),
+with chess.js for rules and Stockfish 11 Tactical for calculation. Users can
+explore variations, compare moves and save reports. Explanations are conservative
+and fact-based, not a full Chess.com-style coach. The app is not affiliated
+with Lichess. Build, hosting, licenses, privacy, UCI, profiles and limitations
+are documented in [Russian](docs/wasm.ru.md).
 
 ## Tactical-analysis variant
 

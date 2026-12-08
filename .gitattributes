@@ -1,3 +1,4 @@
 # Preserve upstream formatting in vendored code and license notices.
 wasm/vendor/chess.mjs whitespace=-space-before-tab
+wasm/vendor/chessground/** whitespace=-space-before-tab,-blank-at-eol,-blank-at-eof
 wasm/licenses/emscripten.txt whitespace=-blank-at-eol,-blank-at-eof

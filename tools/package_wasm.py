@@ -7,11 +7,22 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNTIME_FILES = [
-    "index.html", "style.css", "app.mjs", "analysis.mjs", "engine-client.mjs",
+    "index.html", "style.css", "app.mjs", "analysis.mjs", "game-tree.mjs", "engine-client.mjs",
     "engine-worker.js", "node-uci.cjs", "stockfish-core.js", "stockfish-core.wasm",
-    "stockfish-setting.ini", "serve_wasm.py", "README.ru.txt", "vendor/chess.mjs", "vendor/chess.LICENSE",
+    "stockfish-setting.ini", "serve_wasm.py", "README.ru.txt", "vendor/chess.mjs", "vendor/chess.LICENSE", "vendor/README.md",
+    "vendor/chessground/chessground.min.js", "vendor/chessground/LICENSE", "vendor/chessground/README.md",
+    "vendor/chessground/package.json", "vendor/chessground/src/chessground.ts",
+    "vendor/chessground/assets/chessground.base.css", "vendor/chessground/assets/chessground.brown.css",
+    "vendor/chessground/assets/chessground.cburnett.css",
     "licenses/stockfish-GPLv3.txt", "licenses/README.md", "licenses/emscripten.txt",
     "licenses/musl.txt", "licenses/libcxx.txt", "licenses/libcxxabi.txt", "licenses/compiler-rt.txt",
+]
+# Ship Chessground's editable TypeScript beside the runtime, too. The full
+# project source is also included under source/ in the same archive.
+RUNTIME_FILES += [
+    f"vendor/chessground/src/{path.name}"
+    for path in sorted((ROOT / "wasm/vendor/chessground/src").glob("*.ts"))
+    if path.name != "chessground.ts"
 ]
 
 

@@ -41,6 +41,7 @@ jobs:
       - name: Test UCI, PGN, profiles, threads and native parity
         run: |
           node tests/wasm_analysis_test.mjs
+          node tests/wasm_game_tree_test.mjs
           node tests/wasm_uci_test.cjs build/wasm src/stockfish
 
       - name: Test real browser and local file operations
@@ -59,6 +60,18 @@ jobs:
           python3 tools/package_wasm.py
           cd artifact
           sha256sum stockfish-11-tactical-wasm.zip > SHA256SUMS-wasm.txt
+
+      - name: Test packaged application
+        shell: bash
+        run: |
+          python3 -m zipfile -t artifact/stockfish-11-tactical-wasm.zip
+          python3 -m zipfile -e artifact/stockfish-11-tactical-wasm.zip "$RUNNER_TEMP/wasm-package"
+          CHROME="$(command -v google-chrome || command -v chromium-browser || command -v chromium || true)"
+          if [ -z "$CHROME" ]; then echo 'Chromium/Chrome not found on runner' >&2; exit 1; fi
+          python3 "$RUNNER_TEMP/wasm-package/serve_wasm.py" --host 127.0.0.1 --port 8081 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" BASE_URL=http://127.0.0.1:8081/ node tests/wasm_browser_test.cjs
 
       - name: Upload WASM build
         id: artifact

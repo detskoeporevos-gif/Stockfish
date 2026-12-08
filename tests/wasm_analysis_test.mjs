@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { parseGame, chessAt, positionCommand, parseUciInfo, toWhite, scoreText, advantageText,
+import { parseGame, parsePosition, chessAt, positionCommand, parseUciInfo, toWhite, scoreText, advantageText,
   formatVariation, positionFacts, continuationFact, compareSearches } from '../wasm/analysis.mjs';
 
 const sample = parseGame('[Event "Example"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0');
@@ -44,6 +44,15 @@ assert.throws(() => parseGame('[FEN "4k3/4R3/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. Kf2
 assert.throws(() => parseGame('[FEN "4k3/8/8/8/8/8/8/4K3 w - e6 0 1"]\n\n1. Kf2'), /на проходе/);
 assert.throws(() => parseGame('[FEN "4k3/8/8/8/8/8/8/4K3 w - - 0 999999999999"]\n\n1. Kf2'), /счётчики/);
 assert.throws(() => parseGame(''), /PGN/);
+const standalone = parsePosition('7k/8/8/8/8/8/7p/K7 b - - 0 42');
+assert.equal(standalone.moves.length, 0);
+assert.equal(chessAt(standalone, 0).turn(), 'b');
+assert.equal(standalone.positionKeys.length, 1);
+assert.throws(() => parsePosition('4k3/8/8/8/8/8/8/4K3 w K - 0 1'), /рокировка/);
+assert.throws(() => parsePosition('4k3/4R3/8/8/8/8/8/4K3 w - - 0 1'), /под шахом/);
+assert.throws(() => parsePosition('4k3/8/8/8/8/8/8/4K3 w - e6 0 1'), /на проходе/);
+assert.throws(() => parsePosition(''), /FEN/);
+assert.throws(() => parsePosition('8/'.repeat(300) + ' w - - 0 1'), /Слишком длинная FEN/);
 
 const line = 'info depth 11 seldepth 15 multipv 1 score cp -53 nodes 1000 time 21 pv e2e4 e7e5';
 assert.deepEqual(parseUciInfo(line), { score: { kind: 'cp', value: -53 }, depth: 11, pv: ['e2e4', 'e7e5'], nodes: 1000, time: 21 });
