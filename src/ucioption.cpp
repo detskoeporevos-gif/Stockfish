@@ -465,14 +465,21 @@ void table_parameters(OptionsMap& o, EngineSettings& s, bool registerOptions) {
 /// init() initializes the UCI options to their hard-coded default values
 void init(OptionsMap& o) {
 
-  // at most 2^32 clusters.
+  // Browsers have a bounded pthread worker pool and linear-memory budget.
+  // Keep the native limits unchanged; expose the real WASM limits over UCI.
+#ifdef __EMSCRIPTEN__
+  constexpr int MaxHashMB = 128;
+  constexpr int MaxThreads = 4;
+#else
   constexpr int MaxHashMB = Is64Bit ? 131072 : 2048;
+  constexpr int MaxThreads = 512;
+#endif
   const EngineSettings defaults;
 
   o["Debug Log File"]        << Option("", on_logger);
   o["Contempt"]              << Option(24, -100, 100, on_search_parameter);
   o["Analysis Contempt"]     << Option("Both var Off var White var Black var Both", "Both", on_search_parameter);
-  o["Threads"]               << Option(1, 1, 512, on_threads);
+  o["Threads"]               << Option(1, 1, MaxThreads, on_threads);
   o["Hash"]                  << Option(16, 1, MaxHashMB, on_hash_size);
   o["Clear Hash"]            << Option(on_clear_hash);
   o["Ponder"]                << Option(false);

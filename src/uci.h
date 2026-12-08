@@ -76,6 +76,12 @@ private:
 void init(OptionsMap&);
 EngineSettings current_settings();
 void loop(int argc, char* argv[]);
+#ifdef __EMSCRIPTEN__
+// Browser/Node adapters use the same command parser without blocking stdin.
+void wasm_session_init();
+void wasm_session_command(const std::string& command);
+void wasm_session_destroy();
+#endif
 std::string value(Value v);
 std::string square(Square s);
 std::string move(Move m, bool chess960);

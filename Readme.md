@@ -11,6 +11,14 @@ Read the documentation for your GUI of choice for information about how to use
 Stockfish with it.
 
 
+## Browser / WebAssembly
+
+This fork also includes a local browser prototype for PGN analysis and a
+multithreaded WebAssembly build of the same modified engine. It compares moves
+with searched alternatives and provides conservative, fact-based explanations;
+it is not a full Chess.com-style coach. Build, hosting, privacy, UCI, profiles,
+and limitations are documented in [Russian](docs/wasm.ru.md).
+
 ## Tactical-analysis variant
 
 This checkout is a modified Stockfish 11 HCE build (2026-11-29), not the

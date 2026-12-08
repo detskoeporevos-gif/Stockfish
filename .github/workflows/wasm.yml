@@ -1,0 +1,78 @@
+name: Build WebAssembly browser prototype
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install Emscripten SDK 6.0.9
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.9
+          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.9
+
+      - name: Build modified engine and browser app
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          ./tools/build_wasm.sh
+
+      - name: Build native engine for parity check
+        run: make -C src -j2 build ARCH=x86-64
+
+      - name: Test UCI, PGN, profiles, threads and native parity
+        run: |
+          node tests/wasm_analysis_test.mjs
+          node tests/wasm_uci_test.cjs build/wasm src/stockfish
+
+      - name: Test real browser and local file operations
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wasm-browser-test" --no-save --no-audit --no-fund playwright-core@1.55.1
+          CHROME="$(command -v google-chrome || command -v chromium-browser || command -v chromium || true)"
+          if [ -z "$CHROME" ]; then echo 'Chromium/Chrome not found on runner' >&2; exit 1; fi
+          python3 tools/serve_wasm.py --host 127.0.0.1 --port 8080 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" node tests/wasm_browser_test.cjs
+
+      - name: Package application and source
+        run: |
+          python3 tools/package_wasm.py
+          cd artifact
+          sha256sum stockfish-11-tactical-wasm.zip > SHA256SUMS-wasm.txt
+
+      - name: Upload WASM build
+        id: artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: stockfish-11-tactical-wasm
+          path: |
+            artifact/stockfish-11-tactical-wasm.zip
+            artifact/SHA256SUMS-wasm.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Add download link to summary
+        shell: bash
+        run: |
+          echo '[Download WebAssembly build](${{ steps.artifact.outputs.artifact-url }})' >> "$GITHUB_STEP_SUMMARY"
+          cat artifact/SHA256SUMS-wasm.txt >> "$GITHUB_STEP_SUMMARY"

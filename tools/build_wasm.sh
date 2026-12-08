@@ -1,0 +1,46 @@
+#!/bin/sh
+# Build the same engine as a browser/Node WebAssembly module with pthreads.
+# Activate the official Emscripten SDK first; see docs/wasm.ru.md.
+set -eu
+cd "$(dirname "$0")/.."
+
+EMXX=${EMXX:-em++}
+OUT=${WASM_OUTPUT_DIR:-build/wasm}
+if ! command -v "$EMXX" >/dev/null 2>&1; then
+  echo "Emscripten C++ compiler not found: $EMXX (activate emsdk first)" >&2
+  exit 1
+fi
+mkdir -p "$OUT"
+set -- wasm/bridge.cpp
+for source in src/*.cpp src/syzygy/*.cpp; do
+  [ "$source" = src/main.cpp ] || set -- "$@" "$source"
+done
+# Optional Emscripten runtime diagnostics without changing the release build.
+if [ "${WASM_ASSERTIONS:-0}" = 1 ]; then
+  set -- "$@" -sASSERTIONS=1
+fi
+
+# A Threads change destroys then recreates search threads synchronously. Browser
+# pthread cleanup is asynchronous, so reserve twice the public max (4) to make
+# the usual resize safe even before retired workers return to the pool.
+"$EMXX" -std=c++11 -O3 -DNDEBUG -pthread -Isrc "$@" \
+  --no-entry \
+  -sMODULARIZE=1 -sEXPORT_NAME=createStockfish \
+  -sENVIRONMENT=web,worker,node -sPTHREAD_POOL_SIZE=8 -sPTHREAD_POOL_SIZE_STRICT=2 \
+  -sINITIAL_MEMORY=134217728 -sMAXIMUM_MEMORY=536870912 -sALLOW_MEMORY_GROWTH=1 \
+  -sSTACK_SIZE=8388608 -sDEFAULT_PTHREAD_STACK_SIZE=8388608 \
+  -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 \
+  -sEXPORTED_FUNCTIONS='["_sf_initialize","_sf_command","_sf_shutdown"]' \
+  -sEXPORTED_RUNTIME_METHODS='["ccall","FS"]' \
+  --embed-file stockfish-setting.ini@/stockfish-setting.ini \
+  -o "$OUT/stockfish-core.js"
+
+cp wasm/engine-worker.js wasm/node-uci.cjs wasm/index.html wasm/style.css \
+  wasm/app.mjs wasm/analysis.mjs wasm/engine-client.mjs wasm/README.ru.txt \
+  tools/serve_wasm.py "$OUT/"
+mkdir -p "$OUT/vendor" "$OUT/licenses"
+cp wasm/vendor/chess.mjs wasm/vendor/chess.LICENSE "$OUT/vendor/"
+cp wasm/licenses/* "$OUT/licenses/"
+cp stockfish-setting.ini "$OUT/stockfish-setting.ini"
+cp Copying.txt "$OUT/licenses/stockfish-GPLv3.txt"
+echo "WASM engine built in $OUT"

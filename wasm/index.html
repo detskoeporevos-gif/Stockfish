@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f1">
+  <title>Stockfish Tactical — разбор партии</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">♞</span><span><strong>STOCKFISH</strong><small>TACTICAL LAB</small></span></div>
+    <div class="topbar-right"><span class="local-badge"><span></span> Локальный анализ</span><a href="#about">Как это работает <span aria-hidden="true">↗</span></a></div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div><div class="eyebrow"><span></span> ВАШ ШАХМАТНЫЙ ПОМОЩНИК</div><h1>Разберём партию <em>вместе.</em></h1><p>Движок ищет варианты, а помощник объясняет, что видно на доске.</p></div>
+      <div class="intro-note"><strong>Всё остаётся у вас</strong><span>PGN и расчёт не отправляются на сервер.</span></div>
+    </section>
+
+    <div class="workspace">
+      <section class="board-column" aria-label="Доска и объяснение">
+        <div class="panel board-panel">
+          <div class="panel-heading"><div><span class="section-kicker">ПОЗИЦИЯ НА ДОСКЕ</span><h2 id="position-title">Начальная позиция</h2></div><span class="board-label">БЕЛЫЕ СНИЗУ</span></div>
+          <div class="board-wrap"><div class="chessboard" id="board" role="img" aria-label="Шахматная доска"></div></div>
+          <div class="board-footer">
+            <div class="players"><strong id="white-player">Белые</strong><span>против</span><strong id="black-player">Чёрные</strong></div>
+            <div class="nav" aria-label="Навигация по партии">
+              <button id="first" type="button" aria-label="В начало" title="В начало">⇤</button><button id="previous" type="button" aria-label="Предыдущий ход" title="Предыдущий ход">‹</button><span id="move-counter">0 / 0</span><button id="next" type="button" aria-label="Следующий ход" title="Следующий ход">›</button><button id="last" type="button" aria-label="В конец" title="В конец">⇥</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel insight-panel" id="insight-panel" aria-live="polite">
+          <div class="insight-heading"><div class="insight-symbol" aria-hidden="true">✳</div><div><span class="section-kicker">ПОМОЩНИК</span><h2>Объяснение хода</h2></div><span class="insight-tag">НА ОСНОВЕ РАСЧЁТА</span></div>
+          <div id="insight-content" class="insight-content"><div class="empty-insight"><strong>Здесь появится разбор</strong><p>Загрузите партию, запустите анализ и выберите ход в списке справа.</p></div></div>
+        </div>
+      </section>
+
+      <aside class="side-column" aria-label="Партия и настройки">
+        <section class="panel input-panel">
+          <div class="panel-heading"><div><span class="section-kicker">НАЧНЁМ</span><h2>Ваша партия</h2></div><button class="text-button" id="sample" type="button">Пример партии ↗</button></div>
+          <p class="subtext">Вставьте PGN или выберите файл с вашего устройства.</p>
+          <label class="sr-only" for="pgn">Текст партии в формате PGN</label><textarea id="pgn" spellcheck="false" aria-describedby="pgn-hint"></textarea>
+          <div class="input-footer"><span id="pgn-hint">Основной вариант · обычные шахматы</span><label class="upload-button" for="pgn-file">Загрузить .pgn <span aria-hidden="true">↑</span></label><input id="pgn-file" type="file" accept=".pgn,text/plain,application/x-chess-pgn" class="sr-only"></div>
+          <button id="load" class="load-button" type="button">Открыть партию <span aria-hidden="true">→</span></button>
+        </section>
+
+        <section class="panel settings-panel">
+          <div class="panel-heading settings-heading"><div><span class="section-kicker">ПАРАМЕТРЫ РАСЧЁТА</span><h2>Как будем анализировать?</h2></div><span class="settings-icon" aria-hidden="true">⚙</span></div>
+          <div class="field-grid">
+            <label>Время на вариант<select id="time"><option value="200">0,2 секунды</option><option value="500" selected>0,5 секунды</option><option value="1000">1 секунда</option><option value="2000">2 секунды</option><option value="5000">5 секунд</option><option value="10000">10 секунд</option></select></label>
+            <label>Потоки<select id="threads"><option value="1" selected>1 поток</option><option value="2">2 потока</option><option value="4">4 потока</option></select></label>
+          </div>
+          <label class="profile-label">Профиль движка<select id="profile"><option value="default">Заводские настройки</option><option value="hyper">Гипер-Таль · атака и жертвы</option><option value="custom">Загруженный .ini</option></select></label>
+          <div class="profile-actions"><label class="upload-button" for="profile-file">Загрузить .ini ↑</label><input id="profile-file" type="file" accept=".ini,text/plain" class="sr-only"><a class="profile-link" href="stockfish-setting.ini" download>«Гипер-Таль» ↓</a><button class="text-button" id="download-settings" type="button" disabled>Скачать настройки ↓</button></div>
+          <p class="profile-note" id="profile-message">Каждый сыгранный ход сравнивается с лучшим найденным. На каждый вариант отводится указанное время.</p>
+          <div class="action-row"><button class="primary-button" id="analyze-all" type="button"><span aria-hidden="true">✦</span> Разобрать партию</button><button class="secondary-button" id="analyze-one" type="button">Только ход</button></div>
+          <div class="progress-area"><div id="status" class="status" role="status">Партия готова к анализу</div><button id="stop" class="stop-button" type="button" hidden>Остановить</button></div>
+          <div class="progress-track" id="progress-track" hidden><div id="progress-bar"></div></div>
+        </section>
+
+        <section class="panel moves-panel">
+          <div class="panel-heading"><div><span class="section-kicker">ХОД ЗА ХОДОМ</span><h2>Партия</h2></div><button class="text-button" id="download" type="button" disabled>Скачать отчёт ↓</button></div>
+          <p class="subtext" id="results-note">Выберите ход, чтобы увидеть позицию.</p>
+          <div id="move-list" class="move-list" aria-label="Список ходов"></div>
+        </section>
+      </aside>
+    </div>
+
+    <section id="about" class="about"><div><span class="section-kicker">ЧТО ВАЖНО ЗНАТЬ</span><h2>Расчёт, а не догадка.</h2></div><div><p>Это прототип: Stockfish 11 Tactical вычисляет варианты в вашем браузере. Для сравнения оба варианта ищутся с позиции <strong>до</strong> хода; оценки показаны со стороны белых. При коротком времени глубины могут отличаться.</p><p>Объяснения составляются из проверяемых признаков и найденных продолжений. Атака на фигуру не всегда означает её потерю, а оценка — не доказательство и не аналог тренера Chess.com. Чем больше времени, тем надёжнее проверка.</p></div></section>
+  </main>
+  <footer>STOCKFISH TACTICAL <span>·</span> ЛОКАЛЬНЫЙ РАЗБОР ПАРТИЙ <span>·</span> БЕЗ ГАРАНТИИ ТОЧНОСТИ</footer>
+</div>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
