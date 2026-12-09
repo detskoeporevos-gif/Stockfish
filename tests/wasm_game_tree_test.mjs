@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { parseGame, positionCommand } from '../wasm/analysis.mjs';
-import { createTree, emptyGame, pathTo, lineThrough, gameForLine, positionForNode,
-  legalMoves, playMove, pgnForLine } from '../wasm/game-tree.mjs';
+import { MAX_TREE_NODES, createTree, emptyGame, pathTo, lineThrough, gameForLine, positionForNode,
+  legalMoves, playMove, playVariation, pgnForLine } from '../wasm/game-tree.mjs';
 
 const original = parseGame('[White "Alice"]\n[Black "Bob"]\n\n1. e4 e5 2. Nf3 Nc6');
 const tree = createTree(original);
@@ -24,6 +24,25 @@ assert.deepEqual(parseGame(pgnForLine(tree, pathTo(branchNf3))).moves.map(m => m
 assert.match(pgnForLine(tree, pathTo(branchNf3)), /\[Result "\*"\]/);
 assert.match(pgnForLine(tree, pathTo(branchNf3)), /\[White "Alice"\]/);
 
+// A clickable coach line reuses existing branches and is all-or-nothing,
+// including when an automatic ending or the tree limit is reached midway.
+const existingCount = tree.nodes.length;
+assert.equal(playVariation(tree, tree.root, ['e2e4', 'c7c5', 'g1f3']), branchNf3);
+assert.equal(tree.nodes.length, existingCount);
+assert.throws(() => playVariation(tree, tree.root, ['d2d4', 'e7e5', 'd4d6']), /Недопустимый ход/);
+assert.equal(tree.nodes.length, existingCount);
+assert.equal(tree.root.children.some(child => child.move.lan === 'd2d4'), false);
+assert.throws(() => playVariation(tree, tree.root, ['f2f3', 'e7e5', 'g2g4', 'd8h4', 'g1f3']), /завершена/);
+assert.equal(tree.nodes.length, existingCount);
+assert.equal(tree.root.children.some(child => child.move.lan === 'f2f3'), false);
+const almostFull = createTree(emptyGame());
+almostFull.nodes.length = MAX_TREE_NODES - 1;
+assert.throws(() => playVariation(almostFull, almostFull.root, ['e2e4', 'e7e5']), /Слишком много/);
+assert.equal(almostFull.nodes.length, MAX_TREE_NODES - 1);
+assert.equal(almostFull.root.children.length, 0);
+assert.throws(() => playVariation(tree, tree.root, ['e2e4', 'bad']), /Недопустимый/);
+assert.throws(() => playVariation(tree, tree.root, []), /пустой/);
+
 const empty = createTree(emptyGame());
 assert.equal(empty.root.ply, 0);
 assert.equal(legalMoves(empty, empty.root).length, 20);
@@ -35,6 +54,7 @@ const underpromotion = playMove(blackFen, blackFen.root, { from: 'h2', to: 'h1',
 assert.equal(underpromotion.move.san, 'h1=N');
 assert.equal(underpromotion.move.number, 42);
 assert.equal(underpromotion.move.lan, 'h2h1n');
+assert.equal(playVariation(blackFen, blackFen.root, ['h2h1n']), underpromotion);
 const roundTrip = parseGame(pgnForLine(blackFen, pathTo(underpromotion)));
 assert.equal(roundTrip.initialFen, blackFen.initialFen);
 assert.equal(roundTrip.moves[0].lan, 'h2h1n');
@@ -60,4 +80,4 @@ const fifty = createTree(parseGame('[FEN "7k/8/8/8/8/8/8/KR6 w - - 99 50"]\n\n50
 assert.ok(legalMoves(fifty, lineThrough(fifty.root).at(-1)).length > 0, '50-move draw is claimable');
 const seventyFive = createTree(parseGame('[FEN "7k/8/8/8/8/8/8/KR6 w - - 149 75"]\n\n75. Rb2'));
 assert.equal(legalMoves(seventyFive, lineThrough(seventyFive.root).at(-1)).length, 0);
-console.log('WASM analysis tree: legal branches, history, promotion, PGN, terminal positions passed');
+console.log('WASM analysis tree: legal branches, atomic variations, history, promotion, PGN and terminal positions passed');

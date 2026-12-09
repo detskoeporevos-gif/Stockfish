@@ -7,7 +7,7 @@ export const MAX_TREE_NODES = 3000;
 
 function makeNode(parent, move, key) {
   return { parent, move, key, ply: parent ? parent.ply + 1 : 0,
-    children: [], result: null, positionResult: null, shapes: [] };
+    children: [], result: null, positionResult: null, neo: null, shapes: [] };
 }
 
 export function emptyGame() {
@@ -76,6 +76,43 @@ export function playMove(tree, parent, input) {
   parent.children.push(child);
   tree.nodes.push(child);
   return child;
+}
+
+// Add a complete UCI variation atomically. Coach chips can contain several
+// plies: validate all of them, including automatic endings, limits and
+// existing branches, before touching the real tree. A bad or stale line must
+// never leave its first few moves behind.
+export function playVariation(tree, parent, moves) {
+  if (!tree.nodes.includes(parent) || !Array.isArray(moves) || !moves.length)
+    throw new Error('Недопустимая начальная позиция или пустой вариант.');
+  if (parent.ply + moves.length > MAX_PLIES)
+    throw new Error(`Максимальная длина линии — ${MAX_PLIES} полуходов.`);
+  const { game, chess } = positionForNode(tree, parent);
+  const keys = game.positionKeys.slice(), plan = [];
+  let cursor = parent, additions = 0;
+  for (const uci of moves) {
+    if (typeof uci !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci))
+      throw new Error('Недопустимый вариант тренера.');
+    if (isAutomaticGameOver(chess, keys)) throw new Error('Партия в этом варианте уже завершена.');
+    let move;
+    try { move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); }
+    catch (_) { throw new Error('Недопустимый ход в варианте тренера.'); }
+    if (!move || move.lan !== uci) throw new Error('Недопустимый ход в варианте тренера.');
+    const key = repetitionKey(chess), existing = cursor?.children.find(child => child.move.lan === uci) || null;
+    plan.push({ move: normalizeMove(move), key, existing });
+    if (!existing) additions++;
+    cursor = existing;
+    keys.push(key);
+  }
+  if (tree.nodes.length + additions > MAX_TREE_NODES)
+    throw new Error(`Слишком много ходов и вариантов: максимум ${MAX_TREE_NODES - 1}.`);
+  cursor = parent;
+  for (const step of plan) {
+    const next = step.existing || makeNode(cursor, step.move, step.key);
+    if (!step.existing) { cursor.children.push(next); tree.nodes.push(next); }
+    cursor = next;
+  }
+  return cursor;
 }
 
 export function pgnForLine(tree, line) {

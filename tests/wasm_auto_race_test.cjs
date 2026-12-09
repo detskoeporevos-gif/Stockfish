@@ -109,13 +109,21 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8080/';
     assert.ok(await page.evaluate(() => window.fakeWorkers[2].commands.includes('setoption name Threads value 2')));
     await emit(2, 'info depth 6 score cp -24 pv e7e5 g1f3');
     await emit(2, 'bestmove e7e5');
+    // The coach also searches the uncached position before e4. Its output is
+    // not streamed as the current position and must finish before the verdict.
+    await waitForGos(2, 2);
+    await scoreIs('+0.24');
+    await emit(2, 'info depth 6 score cp 20 pv e2e4 e7e5');
+    await scoreIs('+0.24');
+    await emit(2, 'bestmove e2e4');
     await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Готово'));
     await scoreIs('+0.24');
+    assert.match(await page.locator('#coach-title').innerText(), /e4/);
 
     // A fatal worker error is surfaced and does not spin-retry; a deliberate
     // switch off/on creates a clean worker and recovers on the selected node.
     await page.click('#next');
-    await waitForGos(2, 2);
+    await waitForGos(2, 3);
     await emit(2, { type: 'error', text: 'Тестовая ошибка движка' });
     await page.waitForFunction(() => document.querySelector('#status').classList.contains('error'));
     assert.match(await page.locator('#status').innerText(), /Тестовая ошибка движка/);
@@ -139,6 +147,34 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8080/';
     await emit(4, 'bestmove d2d4');
     await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Готово'));
     await scoreIs('+0.22');
+
+    // Leave while the coach's second, parent-position search is still active.
+    // Late output from it must not populate that parent or affect a later
+    // verdict, even though the visible child position was already cached.
+    await page.selectOption('#time', '1000');
+    await waitForGos(4, 2);
+    await page.click('#next');
+    await emit(4, 'info depth 8 score cp 55 pv d2d4 d7d5');
+    await emit(4, 'bestmove d2d4');
+    await waitForGos(4, 3);
+    await emit(4, 'info depth 8 score cp -20 pv e7e5 g1f3');
+    await emit(4, 'bestmove e7e5');
+    await waitForGos(4, 4); // the uncached parent of e4
+    await page.click('#next');
+    await emit(4, 'info depth 40 score cp 900 pv d2d4 d7d5');
+    await emit(4, 'bestmove d2d4');
+    await waitForGos(4, 5);
+    await emit(4, 'info depth 8 score cp 10 pv g1f3 b8c6');
+    await emit(4, 'bestmove g1f3');
+    await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Готово'));
+    await scoreIs('+0.10');
+    await page.click('#first');
+    assert.equal(await page.locator('#engine-score').innerText(), '—', 'stale parent score must not enter the cache');
+    await waitForGos(4, 6);
+    await emit(4, 'info depth 9 score cp 30 pv d2d4 d7d5');
+    await emit(4, 'bestmove d2d4');
+    await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Готово'));
+    await scoreIs('+0.30');
     assert.equal(await page.evaluate(() => window.fakeWorkers.some(worker => worker.overlap)), false);
     assert.deepEqual(errors, []);
     console.log('WASM automatic analysis: delayed stale output, coalescing, stop barrier/timeouts, profiles, errors and recovery passed');

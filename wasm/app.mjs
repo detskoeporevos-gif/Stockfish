@@ -2,8 +2,11 @@ import { Chessground } from './vendor/chessground/chessground.min.js';
 import { MAX_PLIES, parseGame, parsePosition, scoreText, advantageText, toWhite, formatVariation,
   isAutomaticGameOver, positionCommand } from './analysis.mjs';
 import { createTree, emptyGame, pathTo, lineThrough, gameForLine, positionForNode,
-  legalMoves, playMove, pgnForLine } from './game-tree.mjs';
+  legalMoves, playMove, playVariation, pgnForLine } from './game-tree.mjs';
 import { EngineClient, analyzeMove, Cancelled } from './engine-client.mjs';
+import { plainCoachComment, RU_LABELS, CLASS_COLORS } from './neo-adapter.mjs';
+import { refreshNeo } from './neo-tree.mjs';
+import { ReviewPanel, moveClassSymbol } from './neo-ui.mjs';
 
 const SAMPLE = `[Event "Учебный пример"]
 [White "Белые"]
@@ -23,7 +26,7 @@ const el = Object.fromEntries(['board', 'board-column', 'position-title', 'turn-
 const state = { tree: null, selected: null, recommendationFor: null, source: '', orientation: 'white', resultConfig: '', resultDescription: '',
   customIni: null, customIniName: '', exportedIni: null, readingFile: false, pendingPromotion: null,
   autoEnabled: true, engine: null, engineKey: '', engineTree: null, engineExport: null,
-  active: null, pending: null, draining: false, live: null, shownArrow: null,
+  active: null, pending: null, draining: false, live: null, shownArrow: null, retry: null, retryResult: null,
   boardNode: null, boardTree: null, boardOrientation: '', boardLocked: null, forceBoardReset: false };
 
 const ground = Chessground(el.board, {
@@ -37,6 +40,19 @@ const ground = Chessground(el.board, {
   drawable: { enabled: true, onChange: shapes => {
     if (state.selected) state.selected.shapes = shapes.map(shape => ({ ...shape }));
   } },
+});
+
+const reviewPanel = new ReviewPanel({
+  state: () => state,
+  redraw: () => renderAll(),
+  select: item => setSelected(item),
+  next: () => setSelected(state.selected.children[0]),
+  best: showBest,
+  retry: startRetry,
+  hint: retryHint,
+  cancelRetry,
+  chip: playCoachChip,
+  explain: () => $('insight-panel').scrollIntoView({ block: 'start', behavior: 'smooth' }),
 });
 
 function node(tag, className, text) {
@@ -54,6 +70,9 @@ function headerValue(key, fallback) {
   return name && name !== '?' ? name : fallback;
 }
 function moveLabel(move) { return `${move.number}${move.color === 'w' ? '.' : '...'} ${move.san}`; }
+function scoreFromRecord(value) {
+  return value ? ('mate' in value ? { kind: 'mate', value: value.mate } : { kind: 'cp', value: value.cp }) : null;
+}
 function compactScore(score) {
   if (!score) return '—';
   if (score.kind === 'mate') return score.value === 0 ? '#' : `${score.value < 0 ? '−' : ''}#${Math.abs(score.value)}`;
@@ -80,6 +99,8 @@ function qualityMark(title) {
 // rooted *before* its move: use it only at the parent, or show its validated
 // reply after the played move. Never draw that prior best move over the child.
 function engineView(current, position) {
+  if (state.retry && state.retry.base === current)
+    return { score: null, depth: null, line: 'Найдите ход самостоятельно.', lineLabel: 'ПОПРОБУЙТЕ САМИ', origin: 'Задача тренера', arrow: null };
   if (isAutomaticGameOver(position.chess, position.game.positionKeys)) {
     const reason = position.chess.isCheckmate() ? 'Мат. Партия окончена.' : 'Партия окончена вничью.';
     return { score: null, depth: null, line: reason, lineLabel: 'ПАРТИЯ ОКОНЧЕНА', origin: 'Позиция завершена', arrow: null };
@@ -109,7 +130,12 @@ function engineView(current, position) {
   if (current.result) {
     const result = current.result, reply = result.played.pv.slice(1);
     const line = reply.length ? formatVariation(position.game, position.line.length, reply) : null;
-    return { score: result.playedWhite, depth: result.played.depth,
+    // The forced search is rooted before the move. The adapter adjusts a
+    // winning mate's distance for the position shown after it; a raw mate
+    // score from the earlier root would be off by one.
+    const after = scoreFromRecord(current.neo?.after)
+      || (result.playedWhite.kind === 'cp' ? result.playedWhite : null);
+    return { score: after, depth: result.played.depth,
       line: line || 'Продолжение после хода не найдено.', lineLabel: 'ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ',
       origin: 'Оценка сыгранного хода', arrow: line ? reply[0] : null };
   }
@@ -139,8 +165,9 @@ function renderEngine(view) {
   el['eval-bar'].title = score ? `${scoreText(score)} · оценка за белых` : 'Оценка появится после анализа';
 }
 function arrowShapes(view) {
-  return view.arrow && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(view.arrow)
+  const engine = view.arrow && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(view.arrow)
     ? [{ orig: view.arrow.slice(0, 2), dest: view.arrow.slice(2, 4), brush: 'paleBlue' }] : [];
+  return state.retry ? engine : [...engine, ...reviewPanel.drawings(state.selected?.neo)];
 }
 function renderBoard(position, view) {
   const current = state.selected, chess = position.chess, locked = state.readingFile;
@@ -188,15 +215,17 @@ function renderBoard(position, view) {
   el['black-player'].textContent = headerValue('Black', 'Чёрные');
   el['white-player'].title = el['white-player'].textContent;
   el['black-player'].title = el['black-player'].textContent;
-  el['analyze-position'].disabled = locked || automaticEnd;
-  el['analyze-one'].disabled = locked || !current.move;
-  el['analyze-all'].disabled = locked || lineThrough(current).length === 0;
+  el['analyze-position'].disabled = locked || automaticEnd || !!state.retry;
+  el['analyze-one'].disabled = locked || !current.move || !!state.retry;
+  el['analyze-all'].disabled = locked || lineThrough(current).length === 0 || !!state.retry;
   el['move-input'].disabled = locked;
   el['move-form'].querySelector('button').disabled = locked;
 }
 function setSelected(current, recommendationFor = null) {
   if (!state.tree || !current || state.pendingPromotion || state.readingFile) return;
   const changed = current !== state.selected;
+  if (state.retry && current !== state.retry.base) state.retry = null;
+  if (changed) state.retryResult = null;
   state.selected = current;
   state.recommendationFor = recommendationFor;
   if (changed) { state.live = null; scheduleAuto(); }
@@ -213,17 +242,22 @@ function renderLine(first, depth = 0) {
   const line = node('div', 'move-line');
   let current = first, firstInLine = true;
   while (current) {
-    const move = current.move, result = current.result;
+    const move = current.move, result = current.result, review = current.neo;
+    const neoClass = review && !review.uncertain ? review.verdict.moveClass : null;
+    const label = neoClass ? RU_LABELS[neoClass] : result?.comparison.title;
     const button = node('button', `move-row${current === state.selected ? ' selected' : ''}`);
     button.type = 'button';
     button.dataset.color = move.color;
     button.setAttribute('aria-pressed', String(current === state.selected));
-    button.setAttribute('aria-label', `${moveLabel(move)}${result ? ` — ${result.comparison.title}` : ''}`);
-    button.title = result ? `${moveLabel(move)} · ${result.comparison.title} · ${scoreText(result.playedWhite)} за белых` : moveLabel(move);
+    button.setAttribute('aria-label', `${moveLabel(move)}${label ? ` — ${label}` : ''}`);
+    button.title = label ? `${moveLabel(move)} · ${label}` : moveLabel(move);
     if (move.color === 'w' || firstInLine)
       button.append(node('span', 'move-number', `${move.number}${move.color === 'w' ? '.' : '...'} `));
     button.append(node('span', 'move-san', move.san));
-    if (result) button.append(node('span', `move-quality ${qualityClass(result.comparison.title)}`, qualityMark(result.comparison.title)));
+    if (neoClass) {
+      const badge = node('span', 'move-quality', moveClassSymbol(review));
+      badge.style.color = CLASS_COLORS[neoClass]; button.append(badge);
+    } else if (result) button.append(node('span', `move-quality ${qualityClass(result.comparison.title)}`, qualityMark(result.comparison.title)));
     // Capture the node rather than the loop variable, which advances below.
     const currentForButton = current;
     button.addEventListener('click', () => setSelected(currentForButton));
@@ -269,6 +303,19 @@ function addScoreCard(label, score, depth) {
 function renderInsight() {
   const current = state.selected, result = current.result;
   if (!result) {
+    if (current.neo) {
+      const review = current.neo;
+      const top = node('div', 'result-top');
+      top.append(node('strong', '', moveLabel(current.move)), node('span', 'quality', review.uncertain ? 'Оценки расходятся' : RU_LABELS[review.verdict.moveClass]));
+      const scores = node('div', 'score-grid');
+      scores.append(addScoreCard('До хода', scoreFromRecord(review.before), current.parent?.positionResult?.search.depth ?? '—'),
+        addScoreCard('После хода', scoreFromRecord(review.after), current.positionResult?.search.depth ?? '—'));
+      const showBefore = node('button', 'insight-link', '← Показать позицию до хода и стрелку рекомендации');
+      showBefore.type = 'button'; showBefore.addEventListener('click', () => setSelected(current.parent, current));
+      el['insight-content'].replaceChildren(top, scores,
+        node('p', '', 'Сравнены отдельные поиски до и после хода. Для подробного сравнения вариантов нажмите «Разбор хода». Оценки и объяснения приблизительны.'), showBefore);
+      return;
+    }
     const empty = node('div', 'empty-insight');
     empty.append(node('strong', '', current.move ? 'Здесь появится разбор' : 'Выберите ход'));
     empty.append(node('p', '', current.move ? 'Запустите разбор хода или линии, чтобы сравнить сыгранное с рекомендацией.' : 'Выберите ход в списке или сделайте свой на доске.'));
@@ -276,7 +323,10 @@ function renderInsight() {
     return;
   }
   const move = current.move, top = node('div', 'result-top');
-  top.append(node('strong', '', moveLabel(move)), node('span', `quality ${qualityClass(result.comparison.title)}`, result.comparison.title));
+  const title = current.neo ? (current.neo.uncertain ? 'Оценки расходятся' : RU_LABELS[current.neo.verdict.moveClass]) : result.comparison.title;
+  const quality = node('span', `quality ${qualityClass(result.comparison.title)}`, title);
+  if (current.neo && !current.neo.uncertain) quality.style.color = CLASS_COLORS[current.neo.verdict.moveClass];
+  top.append(node('strong', '', moveLabel(move)), quality);
   const scores = node('div', 'score-grid');
   scores.append(addScoreCard('Лучший найденный вариант', result.bestWhite, result.best.depth), addScoreCard('Сыгранный ход', result.playedWhite, result.played.depth));
   const children = [top, node('p', 'advantage', advantageText(result.playedWhite)), node('p', '', result.comparison.detail), scores,
@@ -297,7 +347,7 @@ function renderInsight() {
 function renderAll() {
   if (!state.tree || !state.selected) return;
   const position = positionForNode(state.tree, state.selected), view = engineView(state.selected, position);
-  renderBoard(position, view); renderEngine(view); renderMoves(); renderInsight();
+  renderBoard(position, view); renderEngine(view); renderMoves(); renderInsight(); reviewPanel.render(state);
 }
 // Engine info can arrive while a piece is selected or dragged. Updating only
 // the auto-arrow and the engine panel must not reset Chessground's selection.
@@ -310,7 +360,7 @@ function renderLiveEngine() {
 function resetTree(game, source) {
   submitTask(null);
   state.tree = createTree(game); state.selected = state.tree.root; state.recommendationFor = null; state.source = source;
-  state.resultConfig = ''; state.resultDescription = ''; state.live = null;
+  state.resultConfig = ''; state.resultDescription = ''; state.live = null; state.retry = null; state.retryResult = null;
   el['progress-track'].hidden = true;
   renderAll();
 }
@@ -341,7 +391,7 @@ function updateControls() {
 }
 function clearResults() {
   if (!state.tree) return;
-  for (const item of state.tree.nodes) { item.result = null; item.positionResult = null; }
+  for (const item of state.tree.nodes) { item.result = null; item.positionResult = null; item.neo = null; }
 }
 function closeEngine() {
   if (state.engine) state.engine.close();
@@ -389,14 +439,19 @@ function makeTask(mode, current, position = positionForNode(state.tree, current)
     cancelled: false, failed: false, lastLiveAt: 0, liveDepth: 0 };
 }
 function scheduleAuto() {
-  if (!state.tree || !state.selected || state.readingFile || !state.autoEnabled) {
+  if (!state.tree || !state.selected || state.readingFile || !state.autoEnabled || state.retry) {
     submitTask(null);
     return;
   }
   const position = positionForNode(state.tree, state.selected);
   if (isAutomaticGameOver(position.chess, position.game.positionKeys)) {
     submitTask(null);
+    // A final mate/draw has a known score and needs no search. It can be
+    // judged if the preceding position was already analysed; never invent it.
+    const current = state.selected;
+    if (current.move) refreshNeo(state.tree, current);
     status('Партия завершена. В этой позиции поиск не запускается.');
+    renderAll();
     return;
   }
   try {
@@ -451,12 +506,27 @@ async function executeTask(task) {
     const position = task.position;
     status('Анализируем текущую позицию…');
     const search = await engine.search(positionCommand(position.game, position.line.length), task.milliseconds, null,
-      info => liveInfo(task, info));
+      info => liveInfo(task, info), 2);
     checkTask(task);
     const line = formatVariation(position.game, position.line.length, search.pv);
     if (!line) throw new Error('Движок вернул нелегальное продолжение. Увеличьте время расчёта.');
     task.node.positionResult = { search, line, white: toWhite(search.score, position.chess.turn()) };
     state.live = null;
+    refreshNeo(task.tree, task.node);
+    // The live coach needs both adjacent positions. Reuse the exact parent
+    // cache or calculate it after the visible position, with the same task
+    // identity/stop barrier. Do not attach late output to a new selection.
+    if (task.mode === 'auto' && task.node.move && !task.node.result && !task.node.parent.positionResult) {
+      const parent = task.node.parent, index = position.line.length - 1;
+      status('Анализируем позицию до хода для тренера…');
+      renderAll();
+      const before = await engine.search(positionCommand(position.game, index), task.milliseconds, null, null, 2);
+      checkTask(task);
+      const beforeLine = formatVariation(position.game, index, before.pv);
+      if (!beforeLine) throw new Error('Движок вернул нелегальный вариант до хода.');
+      parent.positionResult = { search: before, line: beforeLine, white: toWhite(before.score, task.node.move.color) };
+      refreshNeo(task.tree, parent);
+    }
     if (task.mode === 'position') el['progress-bar'].style.width = '100%';
     status('Готово: позиция проанализирована.');
     renderAll();
@@ -468,6 +538,7 @@ async function executeTask(task) {
       const result = await analyzeMove(engine, task.game, item.ply - 1, task.milliseconds, () => task.cancelled);
       checkTask(task);
       item.result = result;
+      refreshNeo(task.tree, item);
       completed++;
       el['progress-bar'].style.width = `${100 * completed / task.targets.length}%`;
       renderAll();
@@ -511,6 +582,9 @@ function runAnalysis(mode) {
     const task = makeTask(mode, state.selected);
     for (const item of task.targets) item.result = null;
     if (mode === 'position') task.node.positionResult = null;
+    // Later verdicts may refer to the old result through previousMove, or to
+    // the removed position as their "before" score. Refresh every branch.
+    refreshNeo(task.tree, task.targets[0] || task.node);
     el['progress-track'].hidden = false; el['progress-bar'].style.width = '0%';
     submitTask(task);
     status('Запускаем локальный движок…');
@@ -543,25 +617,82 @@ function downloadReport() {
     }
     const result = item.result;
     if (!result) continue;
-    lines.push(`Линия: ${pathLabel(item)}`, `${moveLabel(item.move)} — ${result.comparison.title}`,
+    const review = item.neo;
+    const title = review ? (review.uncertain ? 'Оценки расходятся' : RU_LABELS[review.verdict.moveClass]) : result.comparison.title;
+    lines.push(`Линия: ${pathLabel(item)}`, `${moveLabel(item.move)} — ${title}`,
       `Оценка сыгранного хода: ${scoreText(result.playedWhite)} (глубина ${result.played.depth}). ${advantageText(result.playedWhite)}`,
       `Оценка лучшего варианта: ${scoreText(result.bestWhite)} (глубина ${result.best.depth}).`, result.comparison.detail,
       `Лучший найденный вариант: ${result.bestLine}`);
     if (result.best.bestmove !== item.move.lan) lines.push(`Вариант после сыгранного хода: ${result.playedLine}`);
     for (const fact of result.facts) lines.push(`• ${fact}`);
+    if (review) {
+      lines.push(`Рекомендация: ${review.verdict.bestSan || '—'}`);
+      const comment = plainCoachComment(review);
+      if (comment) lines.push(`Комментарий тренера: ${comment}`);
+      if (review.uncertain) lines.push('Оценки расходятся: вердикт не считается надёжным.');
+    }
     lines.push('');
   }
   downloadText(lines.join('\n'), 'stockfish-analiz.txt');
 }
+function showBest() {
+  const current = state.selected;
+  if (current?.parent && current.neo?.verdict.best && !current.neo.uncertain) setSelected(current.parent, current);
+}
+function startRetry() {
+  const target = state.selected, verdict = target?.neo?.verdict;
+  if (!target?.parent || !verdict?.best || target.neo.uncertain || !['inaccuracy', 'mistake', 'miss', 'blunder'].includes(verdict.moveClass)) return;
+  state.retry = { target, base: target.parent, best: verdict.best, hints: 0, feedback: '' };
+  state.retryResult = null;
+  state.selected = target.parent; state.recommendationFor = null; state.live = null;
+  submitTask(null);
+  status('Попробуйте найти ход, выбранный движком.');
+  renderAll();
+}
+function retryHint() {
+  if (!state.retry) return;
+  state.retry.hints++;
+  const from = state.retry.best.slice(0, 2), to = state.retry.best.slice(2, 4);
+  state.retry.feedback = state.retry.hints === 1 ? `Подсказка: начните с фигуры на ${from}.` : `Подсказка: попробуйте ход с ${from} на ${to}.`;
+  renderAll();
+}
+function cancelRetry() {
+  const target = state.retry?.target;
+  if (!target) return;
+  state.retry = null; setSelected(target);
+}
+function playCoachChip(current, base, moves) {
+  if (state.readingFile || state.pendingPromotion || state.retry || current !== state.selected) return;
+  const start = base === 'b' ? current.parent : current;
+  if (!start || !moves.length || moves.length > 12) return;
+  try {
+    const end = playVariation(state.tree, start, moves);
+    setSelected(end);
+    status('Показан вариант тренера; исходная линия сохранена.');
+  } catch (error) { status(error.message || 'Не удалось показать вариант.', true); }
+}
 function commitMove(parent, input) {
   try {
     if (state.readingFile || parent !== state.selected) { renderAll(); return; }
+    let solvedRetry = false;
+    if (state.retry && parent === state.retry.base) {
+      const chess = positionForNode(state.tree, parent).chess;
+      const attempted = chess.move(input);
+      if (!attempted || attempted.lan !== state.retry.best) {
+        state.retry.feedback = 'Пока не тот ход, который выбрал движок. Попробуйте ещё раз или попросите подсказку.';
+        state.forceBoardReset = true; status('Попробуйте ещё раз.'); renderAll(); return;
+      }
+      solvedRetry = true; state.retry = null;
+    }
     const count = state.tree.nodes.length, next = playMove(state.tree, parent, input);
     state.selected = next;
     state.recommendationFor = null;
     state.live = null;
-    status(state.tree.nodes.length === count ? `Переход: ${moveLabel(next.move)}.` : `Добавлен ход ${moveLabel(next.move)}. Исходная линия сохранена.`);
+    state.retryResult = solvedRetry ? { node: next, text: `Верно! ${moveLabel(next.move)} — ход движка. Исходная линия сохранена.` } : null;
+    status(solvedRetry ? state.retryResult.text
+      : state.tree.nodes.length === count ? `Переход: ${moveLabel(next.move)}.` : `Добавлен ход ${moveLabel(next.move)}. Исходная линия сохранена.`);
     scheduleAuto();
+    if (solvedRetry) status(state.retryResult.text);
     renderAll();
   } catch (error) {
     state.forceBoardReset = true;
@@ -628,6 +759,9 @@ function updateSettingsSummary() {
   el['settings-summary'].textContent = `${(Number(el.time.value) / 1000).toLocaleString('ru-RU')} с на вариант · ${el.threads.selectedOptions[0].textContent}`;
 }
 function settingsChanged() {
+  // A retry's answer came from the old configuration and must not survive it.
+  if (state.retry) { state.selected = state.retry.target; state.retry = null; }
+  state.retryResult = null;
   clearResults(); state.resultConfig = ''; state.resultDescription = ''; state.live = null;
   scheduleAuto();
   renderAll();
@@ -739,8 +873,8 @@ document.addEventListener('keydown', event => {
     el['auto-analysis'].dispatchEvent(new Event('change', { bubbles: true }));
   }
 });
-window.addEventListener('pagehide', () => { submitTask(null); closeEngine(); });
-window.addEventListener('pageshow', event => { if (event.persisted) scheduleAuto(); });
+window.addEventListener('pagehide', () => { submitTask(null); closeEngine(); reviewPanel.destroyMascot(); });
+window.addEventListener('pageshow', event => { if (event.persisted) { void reviewPanel.syncMascot(); scheduleAuto(); } });
 el.pgn.value = '';
 resetTree(emptyGame(), '');
 scheduleAuto();

@@ -35,13 +35,21 @@ fi
   --embed-file stockfish-setting.ini@/stockfish-setting.ini \
   -o "$OUT/stockfish-core.js"
 
-cp wasm/engine-worker.js wasm/node-uci.cjs wasm/index.html wasm/style.css \
-  wasm/app.mjs wasm/analysis.mjs wasm/game-tree.mjs wasm/engine-client.mjs wasm/README.ru.txt \
+cp wasm/engine-worker.js wasm/node-uci.cjs wasm/index.html wasm/style.css wasm/neo.css \
+  wasm/app.mjs wasm/analysis.mjs wasm/game-tree.mjs wasm/engine-client.mjs \
+  wasm/neo-adapter.mjs wasm/neo-tree.mjs wasm/neo-ru.mjs wasm/neo-ui.mjs wasm/README.ru.txt \
   tools/serve_wasm.py "$OUT/"
 mkdir -p "$OUT/vendor" "$OUT/licenses"
 cp wasm/vendor/chess.mjs wasm/vendor/chess.LICENSE wasm/vendor/README.md "$OUT/vendor/"
 # Include the preferred editable Chessground source as well as its runtime.
 cp -R wasm/vendor/chessground "$OUT/vendor/"
+# The Neo runtime is checked in; editable sources are included in source/ by
+# the packager. Do not copy npm's optional node_modules into the build.
+mkdir -p "$OUT/vendor/lichessneo"
+cp wasm/vendor/lichessneo/*.bundle.mjs wasm/vendor/lichessneo/LICENSE \
+  wasm/vendor/lichessneo/three.LICENSE wasm/vendor/lichessneo/zod.LICENSE \
+  wasm/vendor/lichessneo/README.md "$OUT/vendor/lichessneo/"
+cp -R wasm/vendor/lichessneo/img "$OUT/vendor/lichessneo/"
 cp wasm/licenses/* "$OUT/licenses/"
 cp stockfish-setting.ini "$OUT/stockfish-setting.ini"
 cp Copying.txt "$OUT/licenses/stockfish-GPLv3.txt"

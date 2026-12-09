@@ -7,13 +7,17 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNTIME_FILES = [
-    "index.html", "style.css", "app.mjs", "analysis.mjs", "game-tree.mjs", "engine-client.mjs",
+    "index.html", "style.css", "neo.css", "app.mjs", "analysis.mjs", "game-tree.mjs", "engine-client.mjs",
+    "neo-adapter.mjs", "neo-tree.mjs", "neo-ru.mjs", "neo-ui.mjs",
     "engine-worker.js", "node-uci.cjs", "stockfish-core.js", "stockfish-core.wasm",
     "stockfish-setting.ini", "serve_wasm.py", "README.ru.txt", "vendor/chess.mjs", "vendor/chess.LICENSE", "vendor/README.md",
     "vendor/chessground/chessground.min.js", "vendor/chessground/LICENSE", "vendor/chessground/README.md",
     "vendor/chessground/package.json", "vendor/chessground/src/chessground.ts",
     "vendor/chessground/assets/chessground.base.css", "vendor/chessground/assets/chessground.brown.css",
     "vendor/chessground/assets/chessground.cburnett.css",
+    "vendor/lichessneo/coach.bundle.mjs", "vendor/lichessneo/mascot.bundle.mjs",
+    "vendor/lichessneo/LICENSE", "vendor/lichessneo/three.LICENSE", "vendor/lichessneo/zod.LICENSE",
+    "vendor/lichessneo/README.md",
     "licenses/stockfish-GPLv3.txt", "licenses/README.md", "licenses/emscripten.txt",
     "licenses/musl.txt", "licenses/libcxx.txt", "licenses/libcxxabi.txt", "licenses/compiler-rt.txt",
 ]
@@ -25,6 +29,11 @@ RUNTIME_FILES += [
     if path.name != "chessground.ts"
 ]
 
+RUNTIME_FILES += [
+    "vendor/lichessneo/" + path.relative_to(ROOT / "wasm/vendor/lichessneo").as_posix()
+    for path in sorted((ROOT / "wasm/vendor/lichessneo/img").rglob("*.webp"))
+]
+
 
 def source_files():
     # Include all code and build inputs, but not generated object files, native
@@ -33,7 +42,7 @@ def source_files():
         yield ROOT / name
     for directory in ("src", "wasm", "tools", "docs", "tests"):
         for path in sorted((ROOT / directory).rglob("*")):
-            if not path.is_file() or "__pycache__" in path.parts:
+            if not path.is_file() or "__pycache__" in path.parts or "node_modules" in path.parts:
                 continue
             if directory == "src" and path.suffix not in (".cpp", ".h", ".inc") and path.name != "Makefile":
                 continue

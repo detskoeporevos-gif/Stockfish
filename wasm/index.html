@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#161512">
+  <meta name="theme-color" content="#111116">
   <title>Анализ партии — Stockfish 11 Tactical</title>
   <link rel="stylesheet" href="vendor/chessground/assets/chessground.base.css">
   <link rel="stylesheet" href="vendor/chessground/assets/chessground.brown.css">
   <link rel="stylesheet" href="vendor/chessground/assets/chessground.cburnett.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="neo.css">
 </head>
 <body>
   <header class="topbar">
@@ -59,7 +60,39 @@
               <button class="engine-line" id="engine-line" type="button" disabled>Расчёт начинается…</button>
             </div>
           </section>
-          <section class="moves-panel" aria-label="Ходы партии">
+          <section class="review-workspace" aria-label="Разбор с тренером">
+            <div class="review-tabs" role="tablist" aria-label="Режим панели">
+              <button type="button" role="tab" id="tab-summary" aria-selected="false" aria-controls="review-summary">Обзор</button>
+              <button type="button" role="tab" id="tab-review" aria-selected="true" aria-controls="review-content">Разбор</button>
+              <button type="button" role="tab" id="tab-moves" aria-selected="false" aria-controls="moves-panel">Ходы</button>
+            </div>
+            <div id="review-summary" class="review-summary" role="tabpanel" aria-labelledby="tab-summary" hidden></div>
+            <div id="review-content" role="tabpanel" aria-labelledby="tab-review">
+              <div class="graph-frame">
+                <div class="graph-label"><span>⌁</span> Преимущество <small>· за белых</small></div>
+                <svg id="review-graph" class="review-graph" viewBox="0 0 400 90" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="График оценки выбранной линии" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></svg>
+              </div>
+              <div id="review-moments" class="review-moments" aria-label="Ключевые моменты"></div>
+              <div class="coach-card">
+                <button id="coach-avatar" class="coach-avatar" type="button" aria-label="Поприветствовать тренера" title="Поприветствовать тренера"><span class="coach-still" aria-hidden="true"></span></button>
+                <div class="coach-copy" aria-live="polite">
+                  <div class="coach-verdict"><span id="coach-badge" class="coach-badge">✦</span><strong id="coach-title">Давайте разберём партию</strong><span id="coach-score" class="coach-score">—</span></div>
+                  <div id="coach-text" class="coach-text">Сделайте ход или загрузите партию. Я помогу разобраться в идеях.</div>
+                  <div id="coach-themes" class="coach-themes"></div>
+                </div>
+              </div>
+              <div class="coach-actions" aria-label="Действия тренера">
+                <button id="coach-explain" type="button">✧ Объяснить</button>
+                <button id="coach-best" type="button">☆ Лучший</button>
+                <button id="coach-retry" type="button">⟳ Попробовать</button>
+                <button id="coach-next" type="button">Далее →</button>
+              </div>
+              <div id="coach-retry-controls" class="retry-controls" hidden><button id="retry-hint" type="button">Подсказка</button><button id="retry-cancel" type="button">Закончить попытку</button></div>
+              <p id="retry-result" class="retry-result" role="status" hidden></p>
+              <p class="coach-disclaimer">Советы приблизительны и зависят от глубины Stockfish 11.</p>
+            </div>
+          </section>
+          <section class="moves-panel" id="moves-panel" role="tabpanel" aria-label="Ходы партии">
             <div id="move-list" class="move-list" aria-label="Список ходов и вариантов"></div>
           </section>
         </div>
@@ -89,6 +122,20 @@
             <label class="profile-label">Профиль движка<select id="profile"><option value="default">Заводские настройки</option><option value="hyper">Гипер-Таль · атака и жертвы</option><option value="custom">Загруженный .ini</option></select></label>
             <div class="profile-actions"><label class="upload-button" for="profile-file">Загрузить .ini ↑</label><input id="profile-file" type="file" accept=".ini,text/plain" class="sr-only"><a class="profile-link" href="stockfish-setting.ini" download>«Гипер-Таль» ↓</a><button class="text-button" id="download-settings" type="button" disabled>Скачать настройки ↓</button></div>
             <p class="profile-note" id="profile-message">Для сравнения хода отдельно рассчитываются лучший и сыгранный варианты.</p>
+          </div>
+        </details>
+        <details class="fold-panel" id="appearance-details">
+          <summary><span class="fold-icon" aria-hidden="true">✦</span><span><strong>Тренер и оформление</strong><small>Маскот, язык, доска и фигуры</small></span><span class="chevron" aria-hidden="true">⌄</span></summary>
+          <div class="fold-content appearance-options">
+            <div class="field-grid">
+              <label>Тренер<select id="coach-pick"></select></label>
+              <label>Язык реплик<select id="coach-language"><option value="ru">Русский</option><option value="en">English · оригинал</option></select></label>
+              <label>Доска<select id="board-theme"><option value="violet">Neo · индиго</option><option value="wood">Дерево</option><option value="forest">Лес</option><option value="slate">Графит</option></select></label>
+              <label>Фигуры<select id="piece-theme"><option value="classic">Классические</option><option value="mochi">Mochi</option><option value="mellow">Mellow</option><option value="poppy">Poppy</option><option value="bop">Bop</option><option value="pebble">Pebble</option><option value="loop">Loop</option><option value="fold">Fold</option><option value="bitty">Bitty</option></select></label>
+            </div>
+            <label class="check-row"><input id="coach-motion" type="checkbox" checked> Анимированный 3D-тренер</label>
+            <label class="check-row"><input id="coach-drawings" type="checkbox" checked> Показывать идеи тренера на доске</label>
+            <p class="profile-note">Без WebGL и при уменьшении анимации показывается изображение тренера. Все файлы хранятся локально.</p>
           </div>
         </details>
       </aside>

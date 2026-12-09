@@ -13,6 +13,7 @@ export class EngineClient {
     this.files = new Map();
     this.nextFileId = 1;
     this.searching = null;
+    this.multiPV = 1;
     this.closed = false;
     this.startup = new Promise((resolve, reject) => {
       this.startResolve = resolve;
@@ -50,15 +51,21 @@ export class EngineClient {
     }
     const active = this.searching;
     if (!active) return;
-    const info = parseUciInfo(data);
-    if (info) {
-      const previous = active.infos.get(info.pv[0]);
-      if (!previous || info.depth >= previous.depth) active.infos.set(info.pv[0], info);
-      // UCI bounds and non-primary PVs have already been rejected. The caller
-      // must still validate the entire continuation in the correct position.
-      if (active.onInfo) {
-        try { active.onInfo({ ...info, bestmove: info.pv[0] }); }
-        catch (error) { console.error('Ошибка отображения анализа:', error); }
+    const parsed = parseUciInfo(data, active.multiPV > 1);
+    if (parsed) {
+      const { multipv = 1, ...info } = parsed;
+      if (multipv === 2) {
+        // Only a second line from the same completed depth is comparable. Do
+        // not stream it as the best line, and never infer one when it is absent.
+        active.secondByDepth.set(info.depth, info);
+      } else if (multipv === 1) {
+        const previous = active.infos.get(info.pv[0]);
+        if (!previous || info.depth >= previous.depth) active.infos.set(info.pv[0], info);
+        // The caller still validates the complete PV against the actual game.
+        if (active.onInfo) {
+          try { active.onInfo({ ...info, bestmove: info.pv[0] }); }
+          catch (error) { console.error('Ошибка отображения анализа:', error); }
+        }
       }
     }
     if (data.startsWith('bestmove ')) {
@@ -68,7 +75,11 @@ export class EngineClient {
       clearTimeout(active.stopTimer);
       this.searching = null;
       if (!finalInfo) active.reject(new Error('Движок не вернул точную оценку с проверяемым продолжением для лучшего хода. Увеличьте время.'));
-      else active.resolve({ ...finalInfo, bestmove });
+      else {
+        const second = active.secondByDepth.get(finalInfo.depth);
+        active.resolve({ ...finalInfo, bestmove,
+          ...(second && second.pv[0] !== bestmove ? { second } : {}) });
+      }
     }
   }
 
@@ -167,14 +178,19 @@ export class EngineClient {
     await response;
   }
 
-  search(position, milliseconds, forcedMove = null, onInfo = null) {
+  search(position, milliseconds, forcedMove = null, onInfo = null, multiPV = 1) {
     if (this.searching) throw new Error('Уже выполняется поиск.');
     if (!Number.isInteger(milliseconds) || milliseconds < 50 || milliseconds > 10000)
       throw new Error('Время поиска должно быть от 50 до 10000 мс.');
     if (forcedMove && !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(forcedMove)) throw new Error('Недопустимый ход для проверки.');
+    if (![1, 2].includes(multiPV) || (forcedMove && multiPV !== 1)) throw new Error('Недопустимое число вариантов.');
+    if (this.multiPV !== multiPV) {
+      this.send(`setoption name MultiPV value ${multiPV}`);
+      this.multiPV = multiPV;
+    }
     this.send(position);
     return new Promise((resolve, reject) => {
-      const active = { resolve, reject, infos: new Map(), onInfo };
+      const active = { resolve, reject, infos: new Map(), secondByDepth: new Map(), onInfo, multiPV };
       active.timer = setTimeout(() => this.fail(new Error('Поиск не завершился. Поток остановлен.')), Math.max(30000, milliseconds * 6 + 10000));
       this.searching = active;
       // searchmoves must be last: SF11 reads the rest of the command as moves.
@@ -212,7 +228,9 @@ export class EngineClient {
 export async function analyzeMove(engine, game, index, milliseconds, isCancelled = () => false) {
   if (isCancelled()) throw new Cancelled();
   const move = game.moves[index], position = positionCommand(game, index);
-  const best = await engine.search(position, milliseconds);
+  // Neo's "great" verdict needs a comparable second-best line. When the
+  // engine cannot provide one at the final depth it remains unknown.
+  const best = await engine.search(position, milliseconds, null, null, 2);
   if (isCancelled()) throw new Cancelled();
   const bestLine = formatVariation(game, index, best.pv);
   if (!bestLine) throw new Error(`Нелегальный вариант движка перед ходом ${move.number}. ${move.san}.`);

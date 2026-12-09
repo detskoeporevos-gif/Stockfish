@@ -145,18 +145,20 @@ export function positionCommand(game, plyCount) {
 
 // Return only exact, single-PV search reports; aspiration-window bounds are not
 // comparable scores. Final selection must also match the emitted bestmove.
-export function parseUciInfo(line) {
+export function parseUciInfo(line, allLines = false) {
   const words = line.trim().split(/\s+/);
   if (words[0] !== 'info' || words.includes('lowerbound') || words.includes('upperbound')) return null;
   const get = key => { const i = words.indexOf(key); return i >= 0 ? words[i + 1] : undefined; };
   const scoreIndex = words.indexOf('score'), pvIndex = words.indexOf('pv');
-  if (scoreIndex < 0 || pvIndex < 0 || Number(get('multipv') || 1) !== 1) return null;
+  const multipv = Number(get('multipv') || 1);
+  if (scoreIndex < 0 || pvIndex < 0 || !Number.isInteger(multipv) || multipv < 1 || (!allLines && multipv !== 1)) return null;
   const kind = words[scoreIndex + 1], value = Number(words[scoreIndex + 2]);
   const depth = Number(get('depth'));
   const pv = words.slice(pvIndex + 1);
-  if (!['cp', 'mate'].includes(kind) || !Number.isInteger(value) || !Number.isInteger(depth)
+  if (!['cp', 'mate'].includes(kind) || !Number.isSafeInteger(value) || !Number.isSafeInteger(depth)
       || depth < 1 || !pv.length || pv.some(move => !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move))) return null;
-  return { score: { kind, value }, depth, pv, nodes: Number(get('nodes')) || 0, time: Number(get('time')) || 0 };
+  const info = { score: { kind, value }, depth, pv, nodes: Number(get('nodes')) || 0, time: Number(get('time')) || 0 };
+  return allLines ? { ...info, multipv } : info;
 }
 
 export function toWhite(score, color) {

@@ -58,6 +58,11 @@ const line = 'info depth 11 seldepth 15 multipv 1 score cp -53 nodes 1000 time 2
 assert.deepEqual(parseUciInfo(line), { score: { kind: 'cp', value: -53 }, depth: 11, pv: ['e2e4', 'e7e5'], nodes: 1000, time: 21 });
 assert.equal(parseUciInfo(line.replace('nodes', 'lowerbound nodes')), null);
 assert.equal(parseUciInfo(line.replace('multipv 1', 'multipv 2')), null);
+assert.deepEqual(parseUciInfo(line.replace('multipv 1', 'multipv 2'), true),
+  { score: { kind: 'cp', value: -53 }, depth: 11, pv: ['e2e4', 'e7e5'], nodes: 1000, time: 21, multipv: 2 });
+assert.equal(parseUciInfo(line.replace('multipv 1', 'multipv 0'), true), null);
+assert.equal(parseUciInfo(line.replace('multipv 1', 'multipv x'), true), null);
+assert.equal(parseUciInfo(line.replace('nodes', 'upperbound nodes'), true), null);
 assert.equal(parseUciInfo('info depth 3 score cp 20 pv 0000'), null);
 assert.deepEqual(toWhite({ kind: 'cp', value: 53 }, 'b'), { kind: 'cp', value: -53 });
 assert.deepEqual(toWhite({ kind: 'mate', value: -3 }, 'b'), { kind: 'mate', value: 3 });

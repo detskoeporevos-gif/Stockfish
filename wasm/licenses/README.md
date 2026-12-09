@@ -15,3 +15,12 @@ analysis UI (https://github.com/lichess-org/lila, AGPL-3.0-or-later); Lila code
 is not included. The bundled Chessground component is a separate GPLv3-or-later
 project. See `source/docs/wasm.ru.md` in the archive for the inspected revision
 and details.
+
+The standalone coach, its original English sentences, the 3D mascot and the
+coach/piece images include LichessNeo code and artwork, copyright © 2026
+Théophile Wallez, MIT; see `vendor/lichessneo/LICENSE` and the editable source
+under `source/wasm/vendor/lichessneo/`. The mascot uses Three.js, and both
+bundles use Zod; their MIT notices are `vendor/lichessneo/three.LICENSE` and
+`vendor/lichessneo/zod.LICENSE`. The standalone UI and Russian templates are
+adaptations; LichessNeo's online opening studies and other web services are
+not bundled or contacted.
