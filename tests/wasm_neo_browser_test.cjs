@@ -216,7 +216,7 @@ async function downloaded(page, selector) {
     // cached verdicts and the retry answer; it returns to the original move.
     await page.click('#coach-retry');
     await page.evaluate(() => { document.querySelector('#settings-details').open = true; });
-    await page.selectOption('#time', '1000');
+    await page.selectOption('#time', '1500');
     assert.equal(await page.locator('#coach-retry-controls').isHidden(), true);
     assert.match(await page.locator('#position-title').innerText(), /2\. g4/);
     assert.equal(await page.locator('.move-quality').count(), 0);
@@ -224,7 +224,7 @@ async function downloaded(page, selector) {
     // The engine can be switched to ordinary Stockfish 11; the choice and the
     // limits are kept between visits.
     assert.deepEqual(await page.locator('#profile option').evaluateAll(
-      options => options.map(option => option.value)), ['default', 'classic', 'hyper', 'custom']);
+      options => options.map(option => option.value)), ['classic', 'agrofish', 'default', 'custom']);
     await page.selectOption('#profile', 'classic');
     assert.match(await page.locator('#profile-message').innerText(), /Обычный Stockfish 11/);
     await page.setViewportSize({ width: 320, height: 800 });
@@ -318,10 +318,24 @@ async function downloaded(page, selector) {
     const explorerNote = await extras.locator('#explorer-note').innerText();
     assert.match(explorerNote, /Stockfish 11/);
     assert.match(explorerNote, /внешним/i);
+    // The games of a player: the search by nickname, the pinned nicknames.
+    await extras.click('#tab-games');
+    assert.equal(await extras.locator('#games-panel').isVisible(), true);
+    assert.match(await extras.locator('#games-note').innerText(), /Lichess|Chess\.com/);
+    await extras.fill('#games-nick', 'alice');
+    await extras.click('#games-pin');
+    assert.equal(await extras.locator('#games-pinned .games-chip').count(), 1, 'the nickname is pinned');
+    // A nickname that cannot exist is refused before it is sent anywhere.
+    await extras.fill('#games-nick', 'a b');
+    await extras.click('#games-search-go');
+    assert.match(await extras.locator('#games-note').innerText(), /Проверьте ник/);
     // Every tab is reachable with the keyboard, and the panel follows.
     await extras.focus('#tab-explorer');
     await extras.keyboard.press('ArrowRight');
+    assert.equal(await extras.locator('#tab-games').getAttribute('aria-selected'), 'true');
+    await extras.keyboard.press('ArrowRight');
     assert.equal(await extras.locator('#tab-moves').getAttribute('aria-selected'), 'true');
+    await extras.keyboard.press('ArrowLeft');
     await extras.keyboard.press('ArrowLeft');
     assert.equal(await extras.locator('#tab-explorer').getAttribute('aria-selected'), 'true');
     assert.deepEqual(extraErrors, []);

@@ -65,7 +65,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 .engine-line { color: #ceceda; }
 .engine-line:not(:disabled):hover { background: #292a38; color: white; }
 .review-workspace { flex: 0 0 auto; min-width: 0; padding: 9px 9px 0; }
-.review-tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; padding: 3px; border: 1px solid #303039; border-radius: 8px; background: #111116; }
+.review-tabs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 3px; border: 1px solid #303039; border-radius: 8px; background: #111116; }
 .review-tabs button { min-width: 0; min-height: 28px; padding: 0 2px; border: 0; border-radius: 6px; color: #9999a8; background: transparent; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .review-tabs button::after { content: none; }
 .review-tabs button:hover { color: #eeeef5; }
@@ -218,7 +218,7 @@ button.coach-chip:hover { border-color: #929cff; background: #484b74; }
   .coach-actions { grid-template-columns: 1fr 1fr; }
   .coach-verdict { font-size: 11px; }
   .graph-label small { display: none; }
-  .review-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .review-tabs { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   /* The narrow screen gets shorter names; the full ones stay for the reader
      of the page and for the screen reader. */
   .review-tabs button { font-size: 9px; letter-spacing: -0.2px; }
@@ -298,6 +298,39 @@ button.coach-chip:hover { border-color: #929cff; background: #484b74; }
   padding: 5px 7px; border: 1px solid #2c2c35; border-radius: 6px; background: #1b1b22; }
 .explorer-score { color: #8be0a0; font-size: 11px; font-weight: 750; text-align: right; }
 .explorer-pv { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* The games of a player: the search by nickname, the pinned nicknames and
+   the list of games that may be opened for analysis. */
+.games-panel { padding: 4px 2px 2px; }
+.games-search { display: flex; align-items: flex-end; gap: 6px; }
+.games-search .explorer-field select { width: 100%; min-width: 0; padding: 5px 6px;
+  border: 1px solid #34343c; border-radius: 6px; background: #17171d; color: #f0f0f6; font-size: 11px; }
+.games-pin { flex: 0 0 auto; padding: 6px 10px; border: 1px solid #44445a; border-radius: 6px;
+  background: #2a2a38; color: #e8e8f2; font-size: 11px; font-weight: 700; }
+.games-pin:hover { border-color: #929cff; background: #373a5e; }
+.games-pinned { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.games-pinned:empty { display: none; }
+.games-chip { display: inline-flex; align-items: stretch; border: 1px solid #3a3a48; border-radius: 999px;
+  overflow: hidden; background: #1f1f28; }
+.games-chip-main { border: 0; background: none; padding: 4px 4px 4px 10px; color: #d8d8e6;
+  font-size: 10px; font-weight: 650; }
+.games-chip-main:hover { background: #2c2c3c; color: #ffffff; }
+.games-chip-remove { border: 0; border-left: 1px solid #3a3a48; background: none; padding: 4px 9px;
+  color: #82828f; font-size: 12px; line-height: 1; }
+.games-chip-remove:hover { background: #3a2530; color: #ff9a9a; }
+.games-list { display: grid; gap: 5px; margin-top: 8px; }
+.game-row { display: grid; gap: 5px; padding: 7px 9px; border: 1px solid #2c2c35; border-radius: 7px;
+  background: #1b1b22; }
+.game-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.game-players { color: #e6e6f0; font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
+.game-result { flex: 0 0 auto; color: #929cff; font-size: 10px; font-weight: 700; }
+.game-foot { display: flex; align-items: center; gap: 8px; }
+.game-site { color: #82828f; font-size: 9px; }
+.game-link { color: #82828f; font-size: 9px; text-decoration: none; border-bottom: 1px dotted #56566a; }
+.game-link:hover { color: #929cff; }
+.game-open { margin-left: auto; padding: 4px 11px; border: 1px solid #44445a; border-radius: 6px;
+  background: #2a2a38; color: #e8e8f2; font-size: 10px; font-weight: 700; }
+.game-open:hover { border-color: #929cff; background: #373a5e; }
 
 /* A light counterpart of the dark Neo layout. The board and the piece set
    stay as they are; only the surfaces around them change. */
@@ -384,6 +417,18 @@ button.coach-chip:hover { border-color: #929cff; background: #484b74; }
 :root[data-ui-theme="light"] .explorer-field input { background: #ffffff; border-color: #d3d6e0; color: #24262e; }
 :root[data-ui-theme="light"] .explorer-head button { background: #e6e9f5; border-color: #d3d6e0; color: #2a2d38; }
 :root[data-ui-theme="light"] .explorer-head button:hover { background: #d8ddf2; border-color: #b9bfd8; }
+:root[data-ui-theme="light"] .games-search .explorer-field select { background: #ffffff; border-color: #d3d6e0; color: #24262e; }
+:root[data-ui-theme="light"] .games-pin { background: #e6e9f5; border-color: #d3d6e0; color: #2a2d38; }
+:root[data-ui-theme="light"] .games-pin:hover { background: #d8ddf2; border-color: #b9bfd8; }
+:root[data-ui-theme="light"] .games-chip { background: #ffffff; border-color: #d3d6e0; }
+:root[data-ui-theme="light"] .games-chip-main { color: #34374a; }
+:root[data-ui-theme="light"] .games-chip-main:hover { background: #eef1fb; color: #1c1f2c; }
+:root[data-ui-theme="light"] .games-chip-remove { border-left-color: #d3d6e0; color: #6a6d7d; }
+:root[data-ui-theme="light"] .games-chip-remove:hover { background: #fbe6e6; color: #b04a4a; }
+:root[data-ui-theme="light"] .game-row { background: #ffffff; border-color: #dfe2ec; }
+:root[data-ui-theme="light"] .game-players { color: #24262e; }
+:root[data-ui-theme="light"] .game-open { background: #e6e9f5; border-color: #d3d6e0; color: #2a2d38; }
+:root[data-ui-theme="light"] .game-open:hover { background: #d8ddf2; border-color: #b9bfd8; }
 :root[data-ui-theme="light"] .explorer-note, :root[data-ui-theme="light"] .explorer-field span { color: #868a9b; }
 :root[data-ui-theme="light"] .explorer-line { background: #f6f7fb; border-color: #dcdee8; }
 :root[data-ui-theme="light"] .explorer-score { color: #2f7a45; }

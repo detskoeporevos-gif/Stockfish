@@ -1,0 +1,26 @@
+{
+  "games": [
+    {
+      "id": "aaaa1111",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Alice\"]\n[Black \"Erin\"]\n[Result \"1-0\"]\n[UTCDate \"2025.01.02\"]\n[TimeControl \"600+5\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1520\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0",
+      "white": "Alice",
+      "black": "Erin",
+      "result": "1-0",
+      "end_time": 1735776000,
+      "time_class": "blitz",
+      "rated": true,
+      "url": "https://www.chess.com/game/live/aaaa1111"
+    },
+    {
+      "id": "bbbb2222",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"Frank\"]\n[Black \"Alice\"]\n[Result \"0-1\"]\n[UTCDate \"2025.01.01\"]\n[TimeControl \"600+5\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1490\"]\n\n1. d4 Nf6 2. c4 e6 0-1",
+      "white": "Frank",
+      "black": "Alice",
+      "result": "0-1",
+      "end_time": 1735689600,
+      "time_class": "blitz",
+      "rated": true,
+      "url": "https://www.chess.com/game/live/bbbb2222"
+    }
+  ]
+}

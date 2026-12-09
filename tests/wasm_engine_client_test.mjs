@@ -11,6 +11,7 @@ class FakeWorker {
     if (command === 'uci') queueMicrotask(() => this.emit('uciok'));
     if (command === 'isready') queueMicrotask(() => this.emit('readyok'));
     if (command === 'setoption name Save Settings') queueMicrotask(() => this.emit('info string Settings saved to /saved-profile.ini'));
+    if (command === 'setoption name Load Settings') queueMicrotask(() => this.emit('info string Settings loaded from /saved-profile.ini'));
     if (command && command.type === 'read-file') queueMicrotask(() => this.emit({ type: 'file-result', requestId: command.requestId, ok: true, text: 'Threads=1\n' }));
     if (command === 'quit') queueMicrotask(() => this.emit({ type: 'closed' }));
   }
@@ -20,6 +21,10 @@ class FakeWorker {
 const client = new EngineClient(() => new FakeWorker());
 await client.initialize({ threads: 1 });
 assert.equal(await client.exportSettings(), 'Threads=1\n');
+// The ordinary Stockfish 11 is the default, and it is loaded from the file
+// that ships inside the engine.
+assert.ok(client.worker.commands.includes('setoption name Settings File value /stockfish-classic.ini'),
+  'the classic profile is the default one');
 const seen = [];
 const result = client.search('position startpos', 500, null, info => seen.push(info));
 assert.throws(() => client.search('position startpos', 500), /Уже выполняется/);

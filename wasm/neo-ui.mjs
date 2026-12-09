@@ -9,6 +9,8 @@ import { radarSvg } from './neo-radar.mjs';
 import { loadOpenings, theoryAt, openingText, openingTextFor, openingMistakes, parseShapes,
   commentTokens, chapterName, practiceEntries } from './neo-openings.mjs';
 import { playSound, soundForVerdict } from './neo-sound.mjs';
+import { searchGames, loadPinned, pinNickname, unpinNickname, lastNickname,
+  rememberNickname, describeGame } from './li-games.mjs';
 import { Chess } from './vendor/chess.mjs';
 import { winPercent } from './vendor/lichessneo/coach.bundle.mjs';
 
@@ -29,7 +31,7 @@ const SETS = new Set(['classic', 'mochi', 'mellow', 'poppy', 'bop', 'pebble', 'l
 const BOARDS = new Set(['violet', 'wood', 'forest', 'slate', 'marble', 'portoro', 'terrazzo',
   'burl', 'olmo', 'palisander', 'zellige', 'felt', 'leather', 'cork', 'blueprint']);
 // The panel's tabs, in the order they are shown and cycled.
-const TABS = ['summary', 'review', 'openings', 'practice', 'explorer', 'moves'];
+const TABS = ['summary', 'review', 'openings', 'practice', 'explorer', 'games', 'moves'];
 const getStored = (key, fallback) => { try { return localStorage.getItem(`sf-neo-${key}`) ?? fallback; } catch (_) { return fallback; } };
 const putStored = (key, value) => { try { localStorage.setItem(`sf-neo-${key}`, String(value)); } catch (_) { /* storage may be disabled */ } };
 
@@ -201,6 +203,26 @@ export class ReviewPanel {
       if (event.key !== 'Enter') return;
       event.preventDefault(); void this.askExplorer();
     });
+    // The games of a player: by nickname, with the pinned ones at hand.
+    $('games-nick').value = lastNickname();
+    $('games-search-go').addEventListener('click', () => void this.searchGames());
+    $('games-nick').addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault(); void this.searchGames();
+    });
+    $('games-site').addEventListener('change', () => this.renderPinned());
+    $('games-pin').addEventListener('click', () => {
+      const nickname = ($('games-nick').value || '').trim();
+      const site = $('games-site').value;
+      try {
+        pinNickname(nickname, site);
+        this.renderPinned();
+        $('games-note').textContent = `Ник ${nickname} закреплён.`;
+      } catch (error) {
+        $('games-note').textContent = error.message;
+      }
+    });
+    this.renderPinned();
     $('coach-explain').addEventListener('click', () => callbacks.explain());
     $('coach-best').addEventListener('click', () => callbacks.best());
     $('coach-retry').addEventListener('click', () => callbacks.retry());
@@ -269,8 +291,9 @@ export class ReviewPanel {
     $('openings-panel').hidden = name !== 'openings';
     $('practice-panel').hidden = name !== 'practice';
     $('explorer-panel').hidden = name !== 'explorer';
+    $('games-panel').hidden = name !== 'games';
     $('moves-panel').hidden = name === 'summary' || name === 'openings' || name === 'practice'
-      || name === 'explorer';
+      || name === 'explorer' || name === 'games';
     if (redraw) this.callbacks.redraw();
   }
 
@@ -561,6 +584,91 @@ export class ReviewPanel {
     }
   }
 
+  /**
+   * The games of a player, asked of the site the nickname belongs to. The
+   * site answers; nothing is kept but the list itself.
+   */
+  async searchGames() {
+    const nickname = ($('games-nick').value || '').trim();
+    const site = $('games-site').value;
+    const note = $('games-note'), list = $('games-list');
+    rememberNickname(nickname);
+    this.gamesBusy = true; this.gamesError = ''; this.games = [];
+    note.textContent = 'Ищем партии…';
+    list.replaceChildren();
+    try {
+      const games = await searchGames(site, nickname);
+      this.games = games; this.gamesNickname = nickname; this.gamesSite = site;
+      note.textContent = games.length
+        ? `Найдено партий: ${games.length}. Нажмите на партию, чтобы разобрать её.`
+        : 'У игрока нет партий по этим условиям.';
+      this.renderGames();
+      this.renderPinned();
+    } catch (error) {
+      this.gamesError = error.message || 'Не удалось получить партии.';
+      note.textContent = this.gamesError;
+    } finally {
+      this.gamesBusy = false;
+    }
+  }
+
+  /** The list of games that was found. */
+  renderGames() {
+    const list = $('games-list');
+    if (this.gamesBusy) { list.replaceChildren(make('p', 'moment-empty', 'Ищем партии…')); return; }
+    if (this.gamesError) { list.replaceChildren(make('p', 'moment-empty', this.gamesError)); return; }
+    if (!this.games?.length) { list.replaceChildren(); return; }
+    const nickname = this.gamesNickname;
+    const fragment = document.createDocumentFragment();
+    for (const game of this.games) {
+      const row = make('article', 'game-row');
+      const head = make('div', 'game-head');
+      head.append(make('span', 'game-players', `${game.white} — ${game.black}`));
+      head.append(make('span', 'game-result', describeGame(game, nickname)));
+      row.append(head);
+      const foot = make('div', 'game-foot');
+      foot.append(make('span', 'game-site', game.site === 'lichess' ? 'Lichess' : 'Chess.com'));
+      if (game.url) {
+        const link = make('a', 'game-link', 'Открыть на сайте');
+        link.href = game.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        foot.append(link);
+      }
+      const open = make('button', 'game-open', 'Разобрать');
+      open.type = 'button';
+      open.addEventListener('click', () => this.callbacks.openGame?.(game));
+      foot.append(open);
+      row.append(foot);
+      fragment.append(row);
+    }
+    list.replaceChildren(fragment);
+  }
+
+  /** The pinned nicknames, so that a known player is one tap away. */
+  renderPinned() {
+    const holder = $('games-pinned');
+    const pinned = loadPinned();
+    if (!pinned.length) { holder.replaceChildren(); return; }
+    const fragment = document.createDocumentFragment();
+    for (const entry of pinned) {
+      const chip = make('span', 'games-chip');
+      const button = make('button', 'games-chip-main', `${entry.nick} · ${entry.site === 'lichess' ? 'Lichess' : 'Chess.com'}`);
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        $('games-nick').value = entry.nick;
+        $('games-site').value = entry.site;
+        void this.searchGames();
+      });
+      const remove = make('button', 'games-chip-remove', '×');
+      remove.type = 'button';
+      remove.title = 'Открепить';
+      remove.setAttribute('aria-label', `Открепить ${entry.nick}`);
+      remove.addEventListener('click', () => { unpinNickname(entry.nick, entry.site); this.renderPinned(); });
+      chip.append(button, remove);
+      fragment.append(chip);
+    }
+    holder.replaceChildren(fragment);
+  }
+
   renderGraph(tree, path, current) {
     const graph = $('review-graph'), width = 400, height = 90, nodes = [tree.root, ...path];
     const records = nodes.map((item, i) => {
@@ -698,10 +806,6 @@ export class ReviewPanel {
       badge.textContent = '✦'; title.textContent = 'Давайте разберём партию'; score.textContent = '—';
       verdictLine.textContent = '';
       text.textContent = 'Сделайте ход или загрузите партию. Я помогу разобраться в идеях.'; this.mood = 'neutral';
-    } else if (review?.uncertain) {
-      badge.textContent = '≈'; title.textContent = `${moveLabel(current.move)} · оценки расходятся`; score.textContent = scoreText(review.after);
-      verdictLine.textContent = '';
-      text.textContent = 'Отдельные расчёты дали несогласованные оценки. Увеличьте время поиска и проверьте ход снова.'; this.mood = 'thinking';
     } else if (review && comment) {
       const cls = verdict.moveClass;
       badge.textContent = SYMBOL[cls]; badge.style.color = CLASS_COLORS[cls]; badge.style.background = `${CLASS_COLORS[cls]}26`;
@@ -732,8 +836,8 @@ export class ReviewPanel {
       this.mood = thinking ? 'thinking' : 'neutral';
     }
     $('coach-explain').disabled = !!state.retry || !current.move || (!current.result && !review);
-    $('coach-best').disabled = !!state.retry || !verdict?.best || !!review?.uncertain;
-    $('coach-retry').disabled = !!state.retry || !verdict?.best || !errorClass || !!review?.uncertain;
+    $('coach-best').disabled = !!state.retry || !verdict?.best;
+    $('coach-retry').disabled = !!state.retry || !verdict?.best || !errorClass;
     $('coach-next').disabled = !!state.retry || !current.children.length;
     $('coach-retry-controls').hidden = !state.retry;
     const retryResult = state.retryResult?.node === current ? state.retryResult.text : '';

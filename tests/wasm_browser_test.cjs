@@ -113,7 +113,7 @@ async function downloaded(page, selector) {
     await page.waitForFunction(() => document.querySelectorAll('cg-board square.move-dest').length > 0);
     await page.waitForTimeout(500);
     // A settings restart and the final bestmove render must not deselect it either.
-    await page.selectOption('#time', '200');
+    await page.selectOption('#time', '1500');
     await completed(page);
     await clickSquare(page, 'c6');
     await page.waitForFunction(() => document.querySelector('#position-title').textContent.includes('2... Nc6'));
@@ -130,13 +130,13 @@ async function downloaded(page, selector) {
     await page.waitForTimeout(600);
     assert.equal(await page.locator('#engine-score').innerText(), '—');
     assert.equal(await page.locator('#engine-heading').evaluate(el => el.classList.contains('computing')), false);
-    await page.selectOption('#time', '200');
+    await page.selectOption('#time', '1500');
     await page.check('#auto-analysis');
     await completed(page);
     await page.selectOption('#time', '5000');
     await dragMove(page, 'd2', 'd4');
     await page.waitForFunction(() => document.querySelector('#position-title').textContent.includes('4. d4'));
-    await page.selectOption('#time', '200');
+    await page.selectOption('#time', '1500');
     await completed(page);
     await page.selectOption('#threads', '2');
     await completed(page);
@@ -192,7 +192,7 @@ async function downloaded(page, selector) {
     await page.click('#next');
     assert.match(await page.locator('#position-title').innerText(), /1\.\.\. d5/);
     await page.locator('#settings-details summary').click();
-    await page.selectOption('#time', '200');
+    await page.selectOption('#time', '1500');
     await page.click('#analyze-all');
     await completed(page);
     assert.match(await page.locator('#status').innerText(), /2 из 2/);
@@ -250,20 +250,21 @@ async function downloaded(page, selector) {
     assert.equal(settings.name, 'stockfish-setting.ini');
     assert.match(settings.text, /Threads=2/);
     assert.match(settings.text, /Contempt=0/);
-    const hyper = await downloaded(page, '.profile-link');
-    assert.match(hyper.text, /Sacrifice Search=true/);
+    const classic = await downloaded(page, '.profile-link');
+    assert.match(classic.text, /SuperDepth=false/);
+    assert.match(classic.text, /# Stockfish 11 Tactical settings v1/);
     await page.locator('.insight-link').click();
     assert.match(await page.locator('#position-title').innerText(), /3\. Bc4/);
     assert.match(await page.locator('#engine-line-label').innerText(), /ПОИСК ПЕРЕД/);
     await page.waitForFunction(() => document.querySelectorAll('.cg-shapes > g line').length > 0);
 
-    await page.selectOption('#profile', 'hyper');
+    await page.selectOption('#profile', 'agrofish');
     await page.selectOption('#threads', '4');
     await page.click('#analyze-all');
     await completed(page, 90000);
     assert.match(await page.locator('#status').innerText(), /Готово: 7 из 7/);
     assert.equal(await page.locator('.move-quality').count(), 7);
-    assert.match(await page.locator('#results-note').innerText(), /Гипер-Таль/);
+    assert.match(await page.locator('#results-note').innerText(), /Agrofish/);
     await page.locator('.move-row').last().click();
     assert.match(await page.locator('#insight-content').innerText(), /Мат: победили белые/);
 
@@ -304,7 +305,7 @@ async function downloaded(page, selector) {
     await page.click('#load');
     assert.equal(await page.locator('.move-row').count(), 0);
     assert.match(await page.locator('#pgn-hint').innerText(), /FEN загружена/);
-    await page.selectOption('#time', '200');
+    await page.selectOption('#time', '1500');
     await page.selectOption('#threads', '1');
     await page.selectOption('#profile', 'default');
     await page.click('#analyze-position');
@@ -333,7 +334,7 @@ async function downloaded(page, selector) {
     const promotionLan = await page.evaluate(async text => (await import('./analysis.mjs')).parseGame(text).moves[0].lan, promotedPgn.text);
     assert.equal(promotionLan, 'h2h1n');
     await page.locator('.move-row').first().click();
-    await page.selectOption('#time', '200');
+    await page.selectOption('#time', '1500');
     await page.selectOption('#threads', '1');
     await page.selectOption('#profile', 'default');
     await page.click('#analyze-one');

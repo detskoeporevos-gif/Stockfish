@@ -67,6 +67,7 @@
               <button type="button" role="tab" id="tab-openings" aria-selected="false" aria-controls="openings-panel" data-short="Дебют"><span>Дебют</span></button>
               <button type="button" role="tab" id="tab-practice" aria-selected="false" aria-controls="practice-panel" data-short="Задачи"><span>Практика</span></button>
               <button type="button" role="tab" id="tab-explorer" aria-selected="false" aria-controls="explorer-panel" data-short="Оценки"><span>Эксплорер</span></button>
+              <button type="button" role="tab" id="tab-games" aria-selected="false" aria-controls="games-panel" data-short="Партии"><span>Партии</span></button>
               <button type="button" role="tab" id="tab-moves" aria-selected="false" aria-controls="moves-panel" data-short="Ходы"><span>Ходы</span></button>
             </div>
             <div id="review-summary" class="review-summary" role="tabpanel" aria-labelledby="tab-summary" hidden></div>
@@ -82,6 +83,23 @@
               </div>
               <p class="explorer-note" id="explorer-note">Оценки даёт тот же Stockfish 11, что стоит на странице, — через локальный сервер. Обращений к внешним шахматным сайтам нет.</p>
               <div id="explorer-lines" class="explorer-lines"></div>
+            </div>
+            <div id="games-panel" class="games-panel" role="tabpanel" aria-labelledby="tab-games" hidden>
+              <div class="games-search">
+                <label class="explorer-field">
+                  <span>Ник игрока</span>
+                  <input type="text" id="games-nick" placeholder="например, alice" spellcheck="false" autocomplete="off">
+                </label>
+                <label class="explorer-field">
+                  <span>Сайт</span>
+                  <select id="games-site"><option value="lichess" selected>Lichess</option><option value="chesscom">Chess.com</option></select>
+                </label>
+                <button type="button" id="games-search-go">Найти</button>
+                <button type="button" id="games-pin" class="games-pin" title="Закрепить этот ник">Закрепить</button>
+              </div>
+              <div id="games-pinned" class="games-pinned" aria-label="Закреплённые игроки"></div>
+              <p class="explorer-note" id="games-note">Партии загружаются с Lichess или Chess.com и разбираются на вашем устройстве.</p>
+              <div id="games-list" class="games-list"></div>
             </div>
             <div id="review-content" role="tabpanel" aria-labelledby="tab-review">
               <div class="graph-frame">
@@ -133,11 +151,11 @@
           <summary><span class="fold-icon" aria-hidden="true">⚙</span><span><strong>Настройки анализа</strong><small id="settings-summary">0,5 с на вариант · 1 поток</small></span><span class="chevron" aria-hidden="true">⌄</span></summary>
           <div class="fold-content">
             <div class="field-grid">
-              <label>Время на вариант<select id="time"><option value="200">0,2 секунды</option><option value="500" selected>0,5 секунды</option><option value="1000">1 секунда</option><option value="2000">2 секунды</option><option value="5000">5 секунд</option><option value="10000">10 секунд</option></select></label>
+              <label>Время на вариант<select id="time"><option value="1500" selected>1,5 секунды</option><option value="2000">2 секунды</option><option value="5000">5 секунд</option><option value="10000">10 секунд</option><option value="30000">30 секунд</option></select></label>
               <label>Потоки<select id="threads"><option value="1" selected>1 поток</option><option value="2">2 потока</option><option value="4">4 потока</option></select></label>
             </div>
-            <label class="profile-label">Движок<select id="profile"><option value="default" selected>Stockfish 11 Tactical · как есть</option><option value="classic">Обычный Stockfish 11</option><option value="hyper">Stockfish 11 Tactical · атака и жертвы</option><option value="custom">Загруженный .ini</option></select></label>
-            <div class="profile-actions"><label class="upload-button" for="profile-file">Загрузить .ini ↑</label><input id="profile-file" type="file" accept=".ini,text/plain" class="sr-only"><a class="profile-link" href="stockfish-setting.ini" download>«Гипер-Таль» ↓</a><a class="profile-link" href="stockfish-classic.ini" download>«Обычный SF11» ↓</a><button class="text-button" id="download-settings" type="button" disabled>Скачать настройки ↓</button></div>
+            <label class="profile-label">Движок<select id="profile"><option value="classic" selected>Обычный Stockfish 11</option><option value="agrofish">Agrofish</option><option value="default">Stockfish 11 Tactical · как есть</option><option value="custom">Загруженный .ini</option></select></label>
+            <div class="profile-actions"><label class="upload-button" for="profile-file">Загрузить .ini ↑</label><input id="profile-file" type="file" accept=".ini,text/plain" class="sr-only"><a class="profile-link" href="stockfish-classic.ini" download>«Обычный SF11» ↓</a><a class="profile-link" href="stockfish-agrofish.ini" download>«Agrofish» ↓</a><button class="text-button" id="download-settings" type="button" disabled>Скачать настройки ↓</button></div>
             <p class="profile-note" id="profile-message">Для сравнения хода отдельно рассчитываются лучший и сыгранный варианты.</p>
           </div>
         </details>

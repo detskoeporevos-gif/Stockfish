@@ -16,6 +16,9 @@ const SAMPLE = `[Event "Учебный пример"]
 
 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0`;
 const $ = id => document.getElementById(id);
+// The engine is never asked to hurry: a shorter search gives unstable
+// evaluations and makes the coach's verdict unreliable.
+const MINIMUM_SEARCH_TIME = 1500;
 const el = Object.fromEntries(['board', 'board-column', 'position-title', 'turn-label', 'white-player', 'black-player',
   'move-counter', 'first', 'previous', 'next', 'last', 'flip', 'move-form', 'move-input', 'new-game', 'download-pgn',
   'pgn', 'pgn-file', 'pgn-hint', 'sample', 'load', 'time', 'threads', 'profile', 'profile-file',
@@ -54,6 +57,7 @@ const reviewPanel = new ReviewPanel({
   cancelRetry,
   chip: playCoachChip,
   explain: () => $('insight-panel').scrollIntoView({ block: 'start', behavior: 'smooth' }),
+  openGame: game => openRemoteGame(game),
 });
 
 function node(tag, className, text) {
@@ -244,7 +248,7 @@ function renderLine(first, depth = 0) {
   let current = first, firstInLine = true;
   while (current) {
     const move = current.move, result = current.result, review = current.neo;
-    const neoClass = review && !review.uncertain ? review.verdict.moveClass : null;
+    const neoClass = review ? review.verdict.moveClass : null;
     const label = neoClass ? RU_LABELS[neoClass] : result?.comparison.title;
     const button = node('button', `move-row${current === state.selected ? ' selected' : ''}`);
     button.type = 'button';
@@ -307,7 +311,7 @@ function renderInsight() {
     if (current.neo) {
       const review = current.neo;
       const top = node('div', 'result-top');
-      top.append(node('strong', '', moveLabel(current.move)), node('span', 'quality', review.uncertain ? 'Оценки расходятся' : RU_LABELS[review.verdict.moveClass]));
+      top.append(node('strong', '', moveLabel(current.move)), node('span', 'quality', RU_LABELS[review.verdict.moveClass]));
       const scores = node('div', 'score-grid');
       scores.append(addScoreCard('До хода', scoreFromRecord(review.before), current.parent?.positionResult?.search.depth ?? '—'),
         addScoreCard('После хода', scoreFromRecord(review.after), current.positionResult?.search.depth ?? '—'));
@@ -324,9 +328,9 @@ function renderInsight() {
     return;
   }
   const move = current.move, top = node('div', 'result-top');
-  const title = current.neo ? (current.neo.uncertain ? 'Оценки расходятся' : RU_LABELS[current.neo.verdict.moveClass]) : result.comparison.title;
+  const title = current.neo ? RU_LABELS[current.neo.verdict.moveClass] : result.comparison.title;
   const quality = node('span', `quality ${qualityClass(result.comparison.title)}`, title);
-  if (current.neo && !current.neo.uncertain) quality.style.color = CLASS_COLORS[current.neo.verdict.moveClass];
+  if (current.neo) quality.style.color = CLASS_COLORS[current.neo.verdict.moveClass];
   top.append(node('strong', '', moveLabel(move)), quality);
   const scores = node('div', 'score-grid');
   scores.append(addScoreCard('Лучший найденный вариант', result.bestWhite, result.best.depth), addScoreCard('Сыгранный ход', result.playedWhite, result.played.depth));
@@ -381,9 +385,23 @@ function loadGame() {
     return false;
   }
 }
+/**
+ * A game that came from Lichess or Chess.com is put on the board and
+ * analysed like any other game.
+ */
+function openRemoteGame(game) {
+  if (!game?.pgn) {
+    status('У этой партии нет записи, она не может быть разобрана.', true);
+    return;
+  }
+  el.pgn.value = game.pgn;
+  if (!loadGame()) return;
+  status(`Партия загружена: ${game.white} — ${game.black}.`);
+  el['insight-panel']?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 function updateControls() {
-  const locked = state.readingFile;
-  for (const id of ['pgn', 'pgn-file', 'sample', 'load', 'new-game', 'time', 'threads', 'profile', 'profile-file']) el[id].disabled = locked;
+  const locked = state.readingFile;  for (const id of ['pgn', 'pgn-file', 'sample', 'load', 'new-game', 'time', 'threads', 'profile', 'profile-file']) el[id].disabled = locked;
   el['download-settings'].disabled = locked || !state.exportedIni;
   const tasks = [state.pending, state.active].filter(task => task && !task.cancelled);
   el.stop.hidden = !tasks.some(task => task.mode !== 'auto');
@@ -426,12 +444,14 @@ function makeTask(mode, current, position = positionForNode(state.tree, current)
   if (mode === 'line' && !targets.length) throw new Error('Сначала сделайте ход или загрузите партию.');
   if (!window.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined')
     throw new Error('Не включена изоляция COOP/COEP. Запустите приложение через serve_wasm.py, а не через file://.');
-  const milliseconds = Number(el.time.value), threads = Number(el.threads.value), profile = el.profile.value;
+  const milliseconds = Math.max(MINIMUM_SEARCH_TIME, Number(el.time.value));
+  const threads = Number(el.threads.value), profile = el.profile.value;
   if (profile === 'custom' && state.customIni === null) throw new Error('Сначала загрузите файл профиля .ini.');
   const iniText = profile === 'custom' ? state.customIni : null;
   const engineKey = JSON.stringify({ threads, profile, iniText });
   const config = JSON.stringify({ milliseconds, threads, profile, iniText });
-  const profileName = profile === 'hyper' ? 'Гипер-Таль' : profile === 'classic' ? 'обычный Stockfish 11'
+  const profileName = profile === 'classic' ? 'обычный Stockfish 11'
+    : profile === 'agrofish' ? 'Agrofish'
     : profile === 'custom' ? 'свой профиль' : 'заводской профиль';
   const description = `${profileName}, ${(milliseconds / 1000).toLocaleString('ru-RU')} с/вариант, ${threads} пот.`;
   if (state.resultConfig !== config) clearResults();
@@ -620,7 +640,7 @@ function downloadReport() {
     const result = item.result;
     if (!result) continue;
     const review = item.neo;
-    const title = review ? (review.uncertain ? 'Оценки расходятся' : RU_LABELS[review.verdict.moveClass]) : result.comparison.title;
+    const title = review ? RU_LABELS[review.verdict.moveClass] : result.comparison.title;
     lines.push(`Линия: ${pathLabel(item)}`, `${moveLabel(item.move)} — ${title}`,
       `Оценка сыгранного хода: ${scoreText(result.playedWhite)} (глубина ${result.played.depth}). ${advantageText(result.playedWhite)}`,
       `Оценка лучшего варианта: ${scoreText(result.bestWhite)} (глубина ${result.best.depth}).`, result.comparison.detail,
@@ -631,7 +651,6 @@ function downloadReport() {
       lines.push(`Рекомендация: ${review.verdict.bestSan || '—'}`);
       const comment = plainCoachComment(review);
       if (comment) lines.push(`Комментарий тренера: ${comment}`);
-      if (review.uncertain) lines.push('Оценки расходятся: вердикт не считается надёжным.');
     }
     lines.push('');
   }
@@ -639,11 +658,11 @@ function downloadReport() {
 }
 function showBest() {
   const current = state.selected;
-  if (current?.parent && current.neo?.verdict.best && !current.neo.uncertain) setSelected(current.parent, current);
+  if (current?.parent && current.neo?.verdict.best) setSelected(current.parent, current);
 }
 function startRetry() {
   const target = state.selected, verdict = target?.neo?.verdict;
-  if (!target?.parent || !verdict?.best || target.neo.uncertain || !['inaccuracy', 'mistake', 'miss', 'blunder'].includes(verdict.moveClass)) return;
+  if (!target?.parent || !verdict?.best || !['inaccuracy', 'mistake', 'miss', 'blunder'].includes(verdict.moveClass)) return;
   state.retry = { target, base: target.parent, best: verdict.best, hints: 0, feedback: '' };
   state.retryResult = null;
   state.selected = target.parent; state.recommendationFor = null; state.live = null;
@@ -812,10 +831,10 @@ function profileMessage() {
   if (el.profile.value === 'custom')
     return state.customIni === null ? 'Сначала загрузите файл .ini.'
       : `Выбран файл: ${state.customIniName}. Он проверяется движком при запуске анализа.`;
+  if (el.profile.value === 'agrofish')
+    return 'Agrofish: наш агрессивный стиль — активные фигуры, пространство и инициатива ценятся выше безопасности. Без SuperDepth и поиска жертв.';
   if (el.profile.value === 'classic')
     return 'Обычный Stockfish 11: без SuperDepth, тактического дебюта и поиска жертв. Оценки не совпадают с оригиналом — изменены сам поиск и оценка форка.';
-  if (el.profile.value === 'hyper')
-    return 'Гипер-Таль: тактический профиль для атаки и жертв.';
   return 'Заводские настройки форка, включая тактические изменения.';
 }
 el.profile.addEventListener('change', () => {

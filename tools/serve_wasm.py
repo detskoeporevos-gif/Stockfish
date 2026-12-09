@@ -13,21 +13,28 @@ explorer can also be opened from a file on another port of the same machine.
 import argparse
 import json
 import os
+import re
 import select
 import shutil
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 MAX_DEPTH = int(os.environ.get("EXPLORE_DEPTH", "14"))
 # The explorer answers in a fixed time, so the reader waits the same long for
 # every position. Set EXPLORE_MOVETIME to change it, in milliseconds.
 MOVETIME = int(os.environ.get("EXPLORE_MOVETIME", "2500"))
 START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+# Chess.com's public API insists on a User-Agent, which a browser cannot
+# set; the proxy below supplies it.
+CHESSCOM = "https://api.chess.com/pub"
+USER_AGENT = "LiAnalysis/1.0 (local application)"
 
 
 class Engine:
@@ -148,6 +155,9 @@ class IsolatedHandler(SimpleHTTPRequestHandler):
         if request.path == "/api/explore":
             self.explore(parse_qs(request.query))
             return
+        if request.path.startswith("/api/chesscom/"):
+            self.chesscom(request.path[len("/api/chesscom/"):], parse_qs(request.query))
+            return
         if request.path == "/api/health":
             self.answer({"ok": True, "engine": bool(self.engine)})
             return
@@ -175,6 +185,63 @@ class IsolatedHandler(SimpleHTTPRequestHandler):
             self.answer(self.engine.analyse(fen, moves, multipv))
         except Exception as error:  # the engine may die; say so plainly
             self.answer({"error": str(error)}, 500)
+
+    def chesscom(self, nickname, query):
+        """The games of a player, from Chess.com's public API.
+
+        The site refuses requests without a User-Agent, which a browser
+        cannot set. This proxy sets it and asks for the newest games.
+        """
+        nickname = unquote(nickname).strip()
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{1,39}", nickname):
+            self.answer({"error": "Недопустимый ник."}, 400)
+            return
+        try:
+            limit = max(1, min(100, int((query.get("max") or ["25"])[0])))
+        except ValueError:
+            limit = 25
+        try:
+            games = self.chesscom_games(nickname, limit)
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                self.answer({"error": "Такого игрока на Chess.com нет."}, 404)
+            else:
+                self.answer({"error": f"Chess.com ответил ошибкой {error.code}."}, error.code)
+            return
+        except Exception as error:
+            self.answer({"error": str(error)}, 500)
+            return
+        self.answer({"games": games})
+
+    def chesscom_games(self, nickname, limit):
+        """The newest games of a player, taken from the current month and
+        from the month before it."""
+        headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+        request = urllib.request.Request(
+            f"{CHESSCOM}/player/{quote(nickname)}/games/archives", headers=headers)
+        with urllib.request.urlopen(request, timeout=30) as answer:
+            archives = json.loads(answer.read()).get("archives") or []
+        if not archives:
+            return []
+        months = archives[-2:] if len(archives) > 1 else archives
+        games = []
+        for archive in months:
+            request = urllib.request.Request(archive, headers=headers)
+            with urllib.request.urlopen(request, timeout=30) as answer:
+                for game in json.loads(answer.read()).get("games") or []:
+                    games.append({
+                        "id": game.get("uuid", ""),
+                        "pgn": game.get("pgn", ""),
+                        "white": (game.get("white") or {}).get("username", "?"),
+                        "black": (game.get("black") or {}).get("username", "?"),
+                        "result": game.get("result", ""),
+                        "end_time": game.get("end_time"),
+                        "time_class": game.get("time_class", ""),
+                        "rated": game.get("rated", True),
+                        "url": game.get("url", ""),
+                    })
+        games.sort(key=lambda game: game.get("end_time") or 0, reverse=True)
+        return games[:limit]
 
 
 def main():
