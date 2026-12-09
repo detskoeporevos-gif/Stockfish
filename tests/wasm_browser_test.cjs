@@ -55,6 +55,11 @@ async function downloaded(page, selector) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = [], failedRequests = [], externalRequests = [];
     page.on('pageerror', error => errors.push(error.message));
+    // A missing file is a hole in the package; its address is shown.
+    page.on('response', response => {
+      if (response.status() >= 400)
+        errors.push(`${response.status()} ${response.url()}`);
+    });
     page.on('requestfailed', request => failedRequests.push(request.url()));
     page.on('request', request => { if (!request.url().startsWith(origin + '/') && !request.url().startsWith('blob:') && !request.url().startsWith('data:')) externalRequests.push(request.url()); });
     await page.goto(base, { waitUntil: 'networkidle' });

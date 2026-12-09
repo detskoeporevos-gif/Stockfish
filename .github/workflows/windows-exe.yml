@@ -54,7 +54,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path artifact | Out-Null
           Copy-Item build/Release/stockfish.exe artifact/stockfish-11-tactical-x64.exe
-          Copy-Item Readme.md, Copying.txt, stockfish-setting.ini, stockfish-setting-full.ini artifact/
+          Copy-Item Readme.md, Copying.txt, stockfish-classic.ini, stockfish-agrofish.ini, stockfish-setting-full.ini artifact/
           Copy-Item -Recurse docs artifact/docs
           Copy-Item -Recurse experiments artifact/experiments
           git archive --format=zip --output=artifact/source.zip HEAD

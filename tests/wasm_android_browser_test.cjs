@@ -25,6 +25,12 @@ const { startServer } = require('./wasm_test_server.cjs');
     const errors = [];
     page.on('pageerror', error => errors.push(String(error)));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    // The browser asks for files that the page does not name; such an answer
+    // is a hole in the package and must be shown with its address.
+    page.on('response', response => {
+      if (response.status() >= 400)
+        errors.push(`${response.status()} ${response.url()}`);
+    });
 
     // The page believes it is in the application.
     await page.addInitScript(() => {
