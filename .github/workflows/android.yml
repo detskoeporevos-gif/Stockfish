@@ -67,11 +67,11 @@ jobs:
       - name: Put the web part into the package
         run: node tools/sync_android.mjs
 
-      - name: Check the package
-        run: node tests/android_package_test.mjs
-
       - name: Install the Capacitor modules
         run: npm install --no-audit --no-fund
+
+      - name: Check the package
+        run: node tests/android_package_test.mjs
 
       # The third version of the action asks for the «tools» package, which
       # Google no longer publishes; the fourth works and installs what the
@@ -85,12 +85,23 @@ jobs:
         run: |
           yes | sdkmanager --licenses > /dev/null || true
 
+      # The Cordova part of the package is created by the Capacitor command;
+      # it is not kept in the repository.
+      - name: Prepare the Android package
+        run: npx cap sync android
+
       - name: Build the package
         shell: bash
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease bundleRelease
+          ./gradlew --no-daemon assembleRelease bundleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo '### Сборка Gradle не удалась' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/gradle.log" >> "$GITHUB_STEP_SUMMARY"
+            exit "$status"
+          fi
 
       - name: Check the package
         shell: bash
