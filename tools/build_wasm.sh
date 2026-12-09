@@ -32,7 +32,6 @@ fi
   -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0 \
   -sEXPORTED_FUNCTIONS='["_sf_initialize","_sf_command","_sf_shutdown"]' \
   -sEXPORTED_RUNTIME_METHODS='["ccall","FS"]' \
-  --embed-file stockfish-setting.ini@/stockfish-setting.ini \
   --embed-file stockfish-classic.ini@/stockfish-classic.ini \
   --embed-file stockfish-agrofish.ini@/stockfish-agrofish.ini \
   -o "$OUT/stockfish-core.js"
@@ -61,8 +60,10 @@ mkdir -p "$OUT/vendor/lichessneo/openings"
 cp wasm/vendor/lichessneo/openings/*.json "$OUT/vendor/lichessneo/openings/"
 cp wasm/vendor/lichessneo/openings/*.txt "$OUT/vendor/lichessneo/openings/"
 cp wasm/licenses/* "$OUT/licenses/"
-cp stockfish-setting.ini "$OUT/stockfish-setting.ini"
 cp stockfish-classic.ini "$OUT/stockfish-classic.ini"
 cp stockfish-agrofish.ini "$OUT/stockfish-agrofish.ini"
+# The profiles of the earlier versions are gone; a build in an old directory
+# must not keep them.
+rm -f "$OUT/stockfish-setting.ini" "$OUT/stockfish-setting-full.ini"
 cp Copying.txt "$OUT/licenses/stockfish-GPLv3.txt"
 echo "WASM engine built in $OUT"

@@ -13,11 +13,11 @@ const root = join(here, '..');
 const build = join(root, 'build', 'wasm');
 
 // The profiles the application offers. The ordinary Stockfish 11 is the
-// default; Agrofish is our own aggressive style.
+// default; Agrofish is our own aggressive style. The old Hyper-Tal profile
+// is gone from the program and is not checked here any more.
 const PROFILES = [
   { file: 'stockfish-classic.ini', id: 'classic', name: 'обычный Stockfish 11' },
   { file: 'stockfish-agrofish.ini', id: 'agrofish', name: 'Agrofish' },
-  { file: 'stockfish-setting.ini', id: 'hyper', name: 'Гипер-Таль' },
 ];
 
 if (!existsSync(join(build, 'stockfish-core.wasm'))) {
@@ -75,4 +75,4 @@ for (const profile of PROFILES) {
     `${profile.file} starts with the required header`);
 }
 
-console.log('WASM profiles: classic, Agrofish and Hyper-Tal load, and the two differ');
+console.log('WASM profiles: classic and Agrofish load, and the two differ');

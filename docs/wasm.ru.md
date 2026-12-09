@@ -347,11 +347,12 @@ engine.onmessage = ({ data }) => {
 `ucinewgame` между ними. Непосредственно перед сравнением альтернатив сохраняйте
 историю: `position fen <начальная FEN> moves <все предыдущие UCI-ходы>`.
 
-Профиль встроен в виртуальную файловую систему как `/stockfish-setting.ini`;
-он **не загружается автоматически**. Загрузка через UCI:
+Профили встроены в виртуальную файловую систему как
+`/stockfish-classic.ini` и `/stockfish-agrofish.ini`; они **не загружаются
+автоматически**. Загрузка через UCI:
 
 ```text
-setoption name Settings File value /stockfish-setting.ini
+setoption name Settings File value /stockfish-classic.ini
 setoption name Load Settings
 ```
 

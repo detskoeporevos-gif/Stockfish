@@ -13,7 +13,7 @@ RUNTIME_FILES = [
     "neo-openings-ru.mjs", "neo-mistakes-ru.mjs", "android.mjs",
     "liaccount.mjs", "li-games.mjs",
     "engine-worker.js", "node-uci.cjs", "stockfish-core.js", "stockfish-core.wasm",
-    "stockfish-setting.ini", "stockfish-classic.ini", "stockfish-agrofish.ini",
+    "stockfish-classic.ini", "stockfish-agrofish.ini",
     "serve_wasm.py", "README.ru.txt",
     "vendor/chess.mjs", "vendor/chess.LICENSE", "vendor/README.md",
     "vendor/chessground/chessground.min.js", "vendor/chessground/LICENSE", "vendor/chessground/README.md",
@@ -51,8 +51,8 @@ RUNTIME_FILES += [
 def source_files():
     # Include all code and build inputs, but not generated object files, native
     # binaries, caches, or Git internals. The archive is usable without Git.
-    for name in ("Copying.txt", "Readme.md", "CMakeLists.txt", "stockfish-setting.ini",
-                 "stockfish-setting-full.ini", "stockfish-classic.ini", "stockfish-agrofish.ini"):
+    for name in ("Copying.txt", "Readme.md", "CMakeLists.txt",
+                 "stockfish-classic.ini", "stockfish-agrofish.ini"):
         yield ROOT / name
     for directory in ("src", "wasm", "tools", "docs", "tests"):
         for path in sorted((ROOT / directory).rglob("*")):

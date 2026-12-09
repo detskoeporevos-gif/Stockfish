@@ -107,7 +107,12 @@ def test_option_declarations(lines):
     assert len(PREVIOUS_STYLE) == 41 and len(NEW_STYLE) == 10
     assert len(names) == 73 and len(set(names)) == len(names)
     assert set(names) == PREVIOUS_STYLE | NEW_STYLE | STANDARD, set(names) ^ (PREVIOUS_STYLE | NEW_STYLE | STANDARD)
-    assert set(profile(ROOT / "stockfish-setting.ini")) == PREVIOUS_STYLE | NEW_STYLE
+    # The ordinary Stockfish 11 profile only names the styles it changes;
+    # everything else keeps the value the engine has by itself. The engine
+    # keeps a few of its own options to itself, so the profile may name
+    # more than the engine announces.
+    assert set(profile(ROOT / "stockfish-classic.ini")) <= PREVIOUS_STYLE | NEW_STYLE | STANDARD | {
+        "Initiative Weight", "Passed Pawns Weight"}
     assert {"Pawn Isolated MG", "Endgame Function KPK", "King Danger EG Divisor"}.isdisjoint(names)
     expected = {
         "Tactical Opening Moves": (22, 0, 100), "Tactical LMR Percent": (0, 0, 50),
@@ -391,24 +396,42 @@ def test_persistence(executable, directory):
 
 
 def test_bundled_profiles(executable, directory):
-    current = profile(ROOT / "stockfish-setting.ini")
+    current = profile(ROOT / "stockfish-classic.ini")
     legacy = profile(ROOT / "stockfish-setting-full.ini")
-    assert len(current) == 51 and len(legacy) == 726
+    # The ordinary Stockfish 11 profile sets the styles the engine knows and
+    # leaves the rest alone; the old full file sets every value of its day.
+    assert set(current) <= PREVIOUS_STYLE | NEW_STYLE | {
+        "Initiative Weight", "Passed Pawns Weight"}
+    assert len(current) == 32 and len(legacy) == 726
     assert NEW_STYLE.isdisjoint(legacy)
-    assert all(current[name] == legacy[name] for name in PREVIOUS_STYLE)
+    # The plain profile is the plain one: the tactical changes of the fork
+    # are off and the weights of the evaluation are the stock ones.
+    assert current["SuperDepth"] == "false"
+    assert current["Tactical Opening Moves"] == "0"
+    assert current["Contempt"] == "0"
+    assert current["Pawn Structure Weight"] == "100"
+    assert current["Piece Activity Weight"] == "100"
+    assert current["Mobility Weight"] == "100"
+    assert current["King Safety Weight"] == "100"
+    assert current["Threats Weight"] == "100"
+    assert current["Space Weight"] == "100"
 
     engine, _ = start(executable, cwd=str(directory))
     try:
         set_option(engine, "Threads", 2)
         set_option(engine, "Hash", 4)
-        set_option(engine, "Settings File", ROOT / "stockfish-setting.ini")
+        set_option(engine, "Settings File", ROOT / "stockfish-classic.ini")
         press(engine, "Load Settings")
         copy = directory / "current-snapshot.ini"
         set_option(engine, "Settings File", copy)
         press(engine, "Save Settings")
         saved = profile(copy)
         assert len(saved) == 69
-        assert all(saved[name] == value for name, value in current.items())
+        # The engine keeps a couple of its own options to itself, so the
+        # snapshot names fewer values than the profile asked for.
+        hidden = {"Passed Pawns Weight", "Initiative Weight"}
+        assert all(saved[name] == value for name, value in current.items()
+                   if name not in hidden)
         assert saved["Threads"] == "2" and saved["Hash"] == "4"
 
         # Historical queen offer, including after the new profile's opening

@@ -95,15 +95,15 @@ class Lines {
     console.log('WASM/native fixed-depth parity: 4 positions passed');
   }
 
-  send('setoption name Settings File value /stockfish-setting.ini');
+  send('setoption name Settings File value /stockfish-classic.ini');
   await cmdWait('setoption name Load Settings', l => l.startsWith('info string Settings loaded from '));
   send('setoption name Threads value 4');
   send('setoption name Hash value 128');
   send('setoption name Settings File value /wasm-saved.ini');
   await cmdWait('setoption name Save Settings', l => l.startsWith('info string Settings saved to '));
   const saved = wasm.FS.readFile('/wasm-saved.ini', { encoding: 'utf8' });
-  assert.match(saved, /Sacrifice Search=true/);
-  assert.match(saved, /SuperDepth=true/);
+  assert.match(saved, /Sacrifice Search=false/);
+  assert.match(saved, /SuperDepth=false/);
   assert.match(saved, /Threads=4/);
   assert.match(saved, /Hash=128/);
   await cmdWait('setoption name Load Settings', l => l.startsWith('info string Settings loaded from '));
