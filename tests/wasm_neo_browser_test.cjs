@@ -4,8 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base = process.env.BASE_URL || 'http://127.0.0.1:8080/';
-const origin = new URL(base).origin;
+const { startServer } = require('./wasm_test_server.cjs');
 
 function installFakeWorker() {
   window.neoTestWorkers = [];
@@ -75,6 +74,8 @@ async function downloaded(page, selector) {
 }
 
 (async () => {
+  const { base, stop } = await startServer();
+  const origin = new URL(base).origin;
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--no-zygote', '--enable-unsafe-swiftshader'] });
   try {
@@ -326,5 +327,5 @@ async function downloaded(page, selector) {
     assert.deepEqual(extraErrors, []);
     await extras.close();
     console.log(`Neo browser: graph, coach chips, retry, summary, settings, mobile, openings, practice, explorer and WebGL fallback/lifecycle passed (WebGL ${webgl ? 'available' : 'unavailable'})`);
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await stop(); }
 })().catch(error => { console.error(error); process.exit(1); });

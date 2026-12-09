@@ -4,8 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base = process.env.BASE_URL || 'http://127.0.0.1:8080/';
-const origin = new URL(base).origin;
+const { startServer } = require('./wasm_test_server.cjs');
 
 async function coords(page, square) {
   const board = page.locator('cg-board');
@@ -45,6 +44,8 @@ async function downloaded(page, selector) {
 }
 
 (async () => {
+  const { base, stop } = await startServer();
+  const origin = new URL(base).origin;
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -490,5 +491,5 @@ async function downloaded(page, selector) {
     assert.match(await unisolated.locator('#status').textContent(), /COOP\/COEP/);
     await unisolated.close();
     console.log('WASM browser: Chessground mouse/touch, branches, promotion, castling, en passant, position/move analysis, reports, profiles, cancellation, isolation, accessibility and mobile passed');
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await stop(); }
 })().catch(error => { console.error(error); process.exit(1); });

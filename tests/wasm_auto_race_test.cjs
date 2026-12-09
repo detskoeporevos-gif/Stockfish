@@ -2,9 +2,10 @@
 // Worker deliberately delivers obsolete info/bestmove after rapid navigation.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base = process.env.BASE_URL || 'http://127.0.0.1:8080/';
+const { startServer } = require('./wasm_test_server.cjs');
 
 (async () => {
+  const { base, stop } = await startServer();
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--no-zygote'] });
   try {
@@ -178,5 +179,5 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:8080/';
     assert.equal(await page.evaluate(() => window.fakeWorkers.some(worker => worker.overlap)), false);
     assert.deepEqual(errors, []);
     console.log('WASM automatic analysis: delayed stale output, coalescing, stop barrier/timeouts, profiles, errors and recovery passed');
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await stop(); }
 })().catch(error => { console.error(error); process.exit(1); });
