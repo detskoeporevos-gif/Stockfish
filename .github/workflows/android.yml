@@ -163,7 +163,7 @@ jobs:
   # not wrapped in a zip: the phone can install it right away.
   release:
     needs: android
-    if: github.event_name == 'push' && github.ref != 'refs/heads/master'
+    if: github.ref != 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -178,18 +178,22 @@ jobs:
       - name: Make the release
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAG: build-${{ github.run_number }}.${{ github.run_attempt }}
         run: |
           cd package
-          sha256sum LiAnalysis.apk > SHA256SUMS.txt
+          ls -la
+          apk=$(find . -name 'LiAnalysis.apk' | head -1)
+          if [ -z "$apk" ]; then echo 'The APK is not in the package' >&2; exit 1; fi
+          sha256sum "$apk" > SHA256SUMS.txt
           echo "### LiAnalysis $TAG" > notes.md
           echo "" >> notes.md
           echo "Приложение для Android: разбор партий, Stockfish 11 и Agrofish." >> notes.md
           echo "" >> notes.md
           echo "Установка: скачайте LiAnalysis.apk, разрешите установку из этого" >> notes.md
           echo "источника в настройках телефона и откройте файл." >> notes.md
-          gh release create "$TAG" LiAnalysis.apk SHA256SUMS.txt --title "LiAnalysis $TAG" \
+          gh release create "$TAG" "$apk" SHA256SUMS.txt --title "LiAnalysis $TAG" \
             --notes-file notes.md --target "$GITHUB_SHA" || \
-            gh release upload "$TAG" LiAnalysis.apk SHA256SUMS.txt --clobber
+            gh release upload "$TAG" "$apk" SHA256SUMS.txt --clobber || \
+            echo "The release could not be made from this event; the APK is in the artifacts." >> "$GITHUB_STEP_SUMMARY"
           echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"

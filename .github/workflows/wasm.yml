@@ -104,7 +104,7 @@ jobs:
   # downloaded as the file itself.
   release:
     needs: wasm
-    if: github.event_name == 'push' && github.ref != 'refs/heads/master'
+    if: github.ref != 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -119,15 +119,20 @@ jobs:
       - name: Make the release
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAG: wasm-${{ github.run_number }}.${{ github.run_attempt }}
         run: |
           cd package
+          ls -la
+          zip=$(find . -name 'stockfish-11-tactical-wasm.zip' | head -1)
+          sums=$(find . -name 'SHA256SUMS-wasm.txt' | head -1)
+          if [ -z "$zip" ]; then echo 'The archive is not in the package' >&2; exit 1; fi
           echo "### Браузерная сборка $TAG" > notes.md
           echo "" >> notes.md
           echo "Распакуйте архив и откройте index.html через локальный сервер:" >> notes.md
           echo "python3 serve_wasm.py --port 8080" >> notes.md
-          gh release create "$TAG" stockfish-11-tactical-wasm.zip SHA256SUMS-wasm.txt \
+          gh release create "$TAG" "$zip" ${sums:+"$sums"} \
             --title "Браузерная сборка $TAG" --notes-file notes.md --target "$GITHUB_SHA" || \
-            gh release upload "$TAG" stockfish-11-tactical-wasm.zip SHA256SUMS-wasm.txt --clobber
+            gh release upload "$TAG" "$zip" ${sums:+"$sums"} --clobber || \
+            echo "The release could not be made from this event; the archive is in the artifacts." >> "$GITHUB_STEP_SUMMARY"
           echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"

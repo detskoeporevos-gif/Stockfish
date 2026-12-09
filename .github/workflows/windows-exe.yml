@@ -81,7 +81,7 @@ jobs:
   # itself and not wrapped in a zip.
   release:
     needs: windows-x64
-    if: github.event_name == 'push' && github.ref != 'refs/heads/master'
+    if: github.ref != 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -96,14 +96,19 @@ jobs:
       - name: Make the release
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAG: windows-${{ github.run_number }}.${{ github.run_attempt }}
         run: |
           cd package
+          ls -la
+          exe=$(find . -name 'stockfish-11-tactical-x64.exe' | head -1)
+          sums=$(find . -name 'SHA256SUMS.txt' | head -1)
+          if [ -z "$exe" ]; then echo 'The executable is not in the package' >&2; exit 1; fi
           echo "### Сборка для Windows $TAG" > notes.md
           echo "" >> notes.md
           echo "Запустите stockfish-11-tactical-x64.exe — это обычная программа." >> notes.md
-          gh release create "$TAG" stockfish-11-tactical-x64.exe SHA256SUMS.txt \
+          gh release create "$TAG" "$exe" ${sums:+"$sums"} \
             --title "Сборка для Windows $TAG" --notes-file notes.md --target "$GITHUB_SHA" || \
-            gh release upload "$TAG" stockfish-11-tactical-x64.exe SHA256SUMS.txt --clobber
+            gh release upload "$TAG" "$exe" ${sums:+"$sums"} --clobber || \
+            echo "The release could not be made from this event; the file is in the artifacts." >> "$GITHUB_STEP_SUMMARY"
           echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"
