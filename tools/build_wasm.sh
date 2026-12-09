@@ -39,7 +39,7 @@ fi
 cp wasm/engine-worker.js wasm/node-uci.cjs wasm/index.html wasm/style.css wasm/neo.css \
   wasm/app.mjs wasm/analysis.mjs wasm/game-tree.mjs wasm/engine-client.mjs \
   wasm/neo-adapter.mjs wasm/neo-tree.mjs wasm/neo-ru.mjs wasm/neo-ui.mjs \
-  wasm/neo-profile.mjs wasm/neo-radar.mjs wasm/README.ru.txt \
+  wasm/neo-profile.mjs wasm/neo-radar.mjs wasm/neo-openings.mjs wasm/neo-sound.mjs wasm/README.ru.txt \
   tools/serve_wasm.py "$OUT/"
 mkdir -p "$OUT/vendor" "$OUT/licenses"
 cp wasm/vendor/chess.mjs wasm/vendor/chess.LICENSE wasm/vendor/README.md "$OUT/vendor/"
@@ -52,6 +52,10 @@ cp wasm/vendor/lichessneo/*.bundle.mjs wasm/vendor/lichessneo/LICENSE \
   wasm/vendor/lichessneo/three.LICENSE wasm/vendor/lichessneo/zod.LICENSE \
   wasm/vendor/lichessneo/README.md "$OUT/vendor/lichessneo/"
 cp -R wasm/vendor/lichessneo/img "$OUT/vendor/lichessneo/"
+# The opening theory, read by the browser as it needs it.
+mkdir -p "$OUT/vendor/lichessneo/openings"
+cp wasm/vendor/lichessneo/openings/*.json "$OUT/vendor/lichessneo/openings/"
+cp wasm/vendor/lichessneo/openings/*.txt "$OUT/vendor/lichessneo/openings/"
 cp wasm/licenses/* "$OUT/licenses/"
 cp stockfish-setting.ini "$OUT/stockfish-setting.ini"
 cp stockfish-classic.ini "$OUT/stockfish-classic.ini"

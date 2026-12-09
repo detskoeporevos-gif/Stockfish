@@ -7,6 +7,7 @@ import { EngineClient, analyzeMove, Cancelled } from './engine-client.mjs';
 import { plainCoachComment, RU_LABELS, CLASS_COLORS } from './neo-adapter.mjs';
 import { refreshNeo } from './neo-tree.mjs';
 import { ReviewPanel, moveClassSymbol } from './neo-ui.mjs';
+import { loadOpenings } from './neo-openings.mjs';
 
 const SAMPLE = `[Event "Учебный пример"]
 [White "Белые"]
@@ -911,3 +912,8 @@ updateSettingsSummary();
 el['profile-message'].textContent = profileMessage();
 resetTree(emptyGame(), '');
 scheduleAuto();
+// The opening theory is read once, in the background: the panels that use it
+// redraw when the data arrive, and a failure only leaves those panels empty.
+loadOpenings(() => {
+  if (state.tree && state.selected) renderAll();
+});

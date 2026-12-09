@@ -22,9 +22,31 @@ The normal Stockfish WASM build does **not** need npm or network access: it
 uses the checked-in bundles. The full source archive includes these sources,
 `package.json`, lockfile and build script, but never `node_modules`. Images are
 also original local Neo assets: `img/coaches` and `img/pieces`. The upstream
-opening studies, online explorer, sound assets and external services are not
-included. Russian templates, adaptation and standalone UI live in the parent
-`wasm/` directory.
+online explorer, sound assets and external services are not included; the
+opening theory is included, in `openings/`, and is described below. Russian
+templates, adaptation and standalone UI live in the parent `wasm/` directory.
+
+## The opening theory
+
+`openings/` holds Neo's own opening data: `tools/openings/theory/*.json` from
+the same revision, 34 chapters and about 6100 entries. Each entry gives the
+line in algebraic notation, the moves theory goes on with, the errors players
+make in it with the moves that punish them, and the marks to draw on the
+board (Lichess's brushes `G`, `R`, `B`, `Y`).
+
+The texts are in part rewritten and translated by upstream from Wikibooks'
+"Chess Opening Theory" and from Wikipedia's articles on the openings, which
+are licensed under the Creative Commons Attribution-ShareAlike 4.0
+International licence (CC BY-SA 4.0). The attribution and the licence text
+are in `openings/wikibooks-opening-theory.txt` and
+`openings/chess-openings.txt`; the JSON data themselves are part of Neo's
+MIT-licensed work.
+
+`chess-openings.txt` is the opening list the texts are written against; it
+carries the same CC BY-SA 4.0 terms.
+
+Our own Russian texts of the main lines live in the parent `wasm/`
+directory (`neo-openings.mjs`) and are distributed under the same terms.
 
 ## Provenance of the images
 

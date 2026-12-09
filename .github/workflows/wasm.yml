@@ -46,7 +46,11 @@ jobs:
           node tests/wasm_neo_adapter_test.mjs
           node tests/wasm_neo_tree_test.mjs
           node tests/wasm_neo_profile_test.mjs
+          node tests/wasm_neo_openings_test.mjs
           node tests/wasm_uci_test.cjs build/wasm src/stockfish
+
+      - name: Test the local explorer server
+        run: python3 tests/explorer_server_test.py
 
       - name: Test real browser and local file operations
         shell: bash

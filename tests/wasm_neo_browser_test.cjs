@@ -142,6 +142,8 @@ async function downloaded(page, selector) {
     assert.equal(await page.locator('.summary-radar-key').count(), 2);
     await page.click('#tab-review');
 
+    await page.click('#tab-review');
+
     // Graph keyboard and pointer navigation follow the same chosen branch.
     await page.locator('#review-graph').focus(); await page.keyboard.press('Home');
     assert.match(await page.locator('#position-title').innerText(), /Начальная позиция/);
@@ -283,6 +285,46 @@ async function downloaded(page, selector) {
     } else assert.equal(await animated.locator('#coach-avatar canvas').count(), 0);
     assert.deepEqual(animationErrors, []);
     await animated.close();
-    console.log(`Neo browser: graph, coach chips, retry, summary, settings, mobile and WebGL fallback/lifecycle passed (WebGL ${webgl ? 'available' : 'unavailable'})`);
+
+    // The opening theory, the practice and the explorer, on their own page:
+    // the rest of the suite needs the game it has set up.
+    const extras = await browser.newPage({ reducedMotion: 'reduce' });
+    const extraErrors = [];
+    extras.on('pageerror', error => extraErrors.push(error.message));
+    await extras.addInitScript(installFakeWorker);
+    await extras.goto(base, { waitUntil: 'networkidle' });
+    await extras.uncheck('#auto-analysis');
+    await extras.evaluate(() => { document.querySelector('#import-details').open = true; });
+    await extras.fill('#pgn', '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6');
+    await extras.click('#load');
+    await extras.getByRole('button', { name: /^2\. Nf3/ }).click();
+    await extras.click('#tab-openings');
+    assert.equal(await extras.locator('#openings-panel').isVisible(), true);
+    const openingsText = await extras.locator('#openings-panel').innerText();
+    assert.match(openingsText, /Открывающий дебют/);
+    assert.ok(await extras.locator('#openings-panel .opening-chip').count() > 0, 'the theory goes on with moves');
+    assert.match(openingsText, /Глава:/);
+    await extras.click('#tab-practice');
+    assert.equal(await extras.locator('#practice-panel').isVisible(), true);
+    assert.ok(await extras.locator('#practice-panel .practice-card').count() > 0, 'the practice has tasks');
+    const answer = extras.locator('#practice-panel .practice-answer').first();
+    assert.equal(await answer.isVisible(), false, 'the answer starts hidden');
+    await extras.locator('#practice-panel .practice-reveal').first().click();
+    assert.equal(await answer.isVisible(), true, 'the answer opens on request');
+    // The explorer names the engine it uses and says that nothing leaves the machine.
+    await extras.click('#tab-explorer');
+    assert.equal(await extras.locator('#explorer-panel').isVisible(), true);
+    const explorerNote = await extras.locator('#explorer-note').innerText();
+    assert.match(explorerNote, /Stockfish 11/);
+    assert.match(explorerNote, /внешним/i);
+    // Every tab is reachable with the keyboard, and the panel follows.
+    await extras.focus('#tab-explorer');
+    await extras.keyboard.press('ArrowRight');
+    assert.equal(await extras.locator('#tab-moves').getAttribute('aria-selected'), 'true');
+    await extras.keyboard.press('ArrowLeft');
+    assert.equal(await extras.locator('#tab-explorer').getAttribute('aria-selected'), 'true');
+    assert.deepEqual(extraErrors, []);
+    await extras.close();
+    console.log(`Neo browser: graph, coach chips, retry, summary, settings, mobile, openings, practice, explorer and WebGL fallback/lifecycle passed (WebGL ${webgl ? 'available' : 'unavailable'})`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });

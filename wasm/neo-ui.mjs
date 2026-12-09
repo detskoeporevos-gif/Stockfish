@@ -1,11 +1,15 @@
 // The review panel and mascot live beside, not inside, Lichess. The chess tree
 // and UCI scheduler remain owned by app.mjs; this module only reads their state.
-import { lineThrough } from './game-tree.mjs';
+import { lineThrough, positionForNode } from './game-tree.mjs';
 import { coachComment, CLASS_COLORS, playerAccuracy, classCounts, RU_LABELS, RU_THEMES,
   LABELS_EN, THEMES_EN, verdictSentence } from './neo-adapter.mjs';
 import { playerProfile, phaseBreakdown, PROFILE_AXES, RU_AXIS_LABELS, EN_AXIS_LABELS,
   RU_PHASE_LABELS, EN_PHASE_LABELS } from './neo-profile.mjs';
 import { radarSvg } from './neo-radar.mjs';
+import { loadOpenings, theoryAt, openingText, openingTextFor, openingMistakes, parseShapes,
+  commentTokens, chapterName, practiceEntries } from './neo-openings.mjs';
+import { playSound, soundForVerdict } from './neo-sound.mjs';
+import { Chess } from './vendor/chess.mjs';
 import { winPercent } from './vendor/lichessneo/coach.bundle.mjs';
 
 const $ = id => document.getElementById(id);
@@ -24,6 +28,8 @@ const COACHES = [
 const SETS = new Set(['classic', 'mochi', 'mellow', 'poppy', 'bop', 'pebble', 'loop', 'fold', 'bitty']);
 const BOARDS = new Set(['violet', 'wood', 'forest', 'slate', 'marble', 'portoro', 'terrazzo',
   'burl', 'olmo', 'palisander', 'zellige', 'felt', 'leather', 'cork', 'blueprint']);
+// The panel's tabs, in the order they are shown and cycled.
+const TABS = ['summary', 'review', 'openings', 'practice', 'explorer', 'moves'];
 const getStored = (key, fallback) => { try { return localStorage.getItem(`sf-neo-${key}`) ?? fallback; } catch (_) { return fallback; } };
 const putStored = (key, value) => { try { localStorage.setItem(`sf-neo-${key}`, String(value)); } catch (_) { /* storage may be disabled */ } };
 
@@ -83,8 +89,45 @@ function appendComment(parent, text, onChip) {
   parent.append(document.createTextNode(text.slice(index)));
 }
 
-const svg = (name, attrs) => {
-  const e = document.createElementNS('http://www.w3.org/2000/svg', name);
+/**
+ * The engine's own moves, written as squares, in the notation a reader
+ * knows: "e2e4" becomes "e4". A move that cannot be played is left as it is.
+ */
+export function uciToSan(fen, moves) {
+  let chess;
+  try { chess = new Chess(fen || undefined); } catch { return [...moves]; }
+  const sans = [];
+  for (const uci of moves) {
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) { sans.push(uci); continue; }
+    const from = uci.slice(0, 2), to = uci.slice(2, 4), promotion = uci[4];
+    let move = null;
+    for (const candidate of chess.moves({ square: from, verbose: true })) {
+      if (candidate.to !== to) continue;
+      if ((candidate.promotion || 'q') !== (promotion || 'q')) continue;
+      move = candidate; break;
+    }
+    if (!move) { sans.push(uci); continue; }
+    const played = chess.move(move);
+    sans.push(played.san);
+  }
+  return sans;
+}
+
+/**
+ * The move a reader sees, in the notation the engine works with: "Nf3"
+ * becomes "g1f3". The position tells which knight it is.
+ */
+export function sanToUci(fen, san) {
+  let chess;
+  try { chess = new Chess(fen || undefined); } catch { return null; }
+  const clean = String(san).replace(/[+#!?]/g, '');
+  for (const candidate of chess.moves({ verbose: true })) {
+    if (candidate.san === clean) return candidate.lan;
+  }
+  return null;
+}
+
+const svg = (name, attrs) => {  const e = document.createElementNS('http://www.w3.org/2000/svg', name);
   for (const [key, value] of Object.entries(attrs)) e.setAttribute(key, String(value));
   return e;
 };
@@ -100,14 +143,18 @@ export class ReviewPanel {
     this.language = getStored('language', 'ru') === 'en' ? 'en' : 'ru';
     this.motion = getStored('motion', '1') !== '0';
     this.draw = getStored('draw', '1') !== '0';
+    this.sound = getStored('sound', '0') === '1';
     this.board = getStored('board', 'violet'); if (!BOARDS.has(this.board)) this.board = 'violet';
     this.pieces = getStored('pieces', 'classic'); if (!SETS.has(this.pieces)) this.pieces = 'classic';
     this.theme = getStored('theme', 'dark') === 'light' ? 'light' : 'dark';
     for (const [id, name] of COACHES) { const option = make('option', '', name); option.value = id; $('coach-pick').append(option); }
     $('coach-pick').value = String(this.coach); $('coach-language').value = this.language;
     $('coach-motion').checked = this.motion; $('coach-drawings').checked = this.draw;
+    $('coach-sound').checked = this.sound;
     $('board-theme').value = this.board; $('piece-theme').value = this.pieces;
     $('ui-theme').value = this.theme;
+    // The explorer asks a server on this machine; the address is kept.
+    $('explorer-url').value = getStored('explorer-url', location.origin);
     this.updateAppearance(); this.showStill();
     $('coach-pick').addEventListener('change', event => {
       this.coach = Number(event.target.value); putStored('coach', this.coach); this.showStill();
@@ -123,6 +170,10 @@ export class ReviewPanel {
     $('coach-drawings').addEventListener('change', event => {
       this.draw = event.target.checked; putStored('draw', this.draw ? '1' : '0'); this.callbacks.redraw();
     });
+    $('coach-sound').addEventListener('change', event => {
+      this.sound = event.target.checked; putStored('sound', this.sound ? '1' : '0');
+      if (this.sound) playSound('tick', { volume: 0.6 });
+    });
     $('board-theme').addEventListener('change', event => {
       if (!BOARDS.has(event.target.value)) return; this.board = event.target.value; putStored('board', this.board); this.updateAppearance();
     });
@@ -132,16 +183,24 @@ export class ReviewPanel {
     $('ui-theme').addEventListener('change', event => {
       this.theme = event.target.value === 'light' ? 'light' : 'dark'; putStored('theme', this.theme); this.updateAppearance();
     });
-    for (const name of ['summary', 'review', 'moves']) {
+    for (const name of TABS) {
       $(`tab-${name}`).addEventListener('click', () => this.setTab(name));
       $(`tab-${name}`).addEventListener('keydown', event => {
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault(); event.stopPropagation();
-        const tabs = ['summary', 'review', 'moves'], next = (tabs.indexOf(name) + (event.key === 'ArrowRight' ? 1 : 2)) % 3;
-        this.setTab(tabs[next]); $(`tab-${tabs[next]}`).focus();
+        const next = (TABS.indexOf(name) + (event.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length;
+        this.setTab(TABS[next]); $(`tab-${TABS[next]}`).focus();
       });
     }
     $('coach-avatar').addEventListener('click', () => this.view?.poke());
+    $('explorer-go').addEventListener('click', () => {
+      putStored('explorer-url', ($('explorer-url').value || '').trim());
+      void this.askExplorer();
+    });
+    $('explorer-url').addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault(); void this.askExplorer();
+    });
     $('coach-explain').addEventListener('click', () => callbacks.explain());
     $('coach-best').addEventListener('click', () => callbacks.best());
     $('coach-retry').addEventListener('click', () => callbacks.retry());
@@ -201,13 +260,17 @@ export class ReviewPanel {
   }
   setTab(name, redraw = true) {
     this.tab = name;
-    for (const tab of ['summary', 'review', 'moves']) {
+    for (const tab of TABS) {
       const active = name === tab; $(`tab-${tab}`).setAttribute('aria-selected', String(active));
       $(`tab-${tab}`).tabIndex = active ? 0 : -1;
     }
     $('review-summary').hidden = name !== 'summary';
     $('review-content').hidden = name !== 'review';
-    $('moves-panel').hidden = name === 'summary';
+    $('openings-panel').hidden = name !== 'openings';
+    $('practice-panel').hidden = name !== 'practice';
+    $('explorer-panel').hidden = name !== 'explorer';
+    $('moves-panel').hidden = name === 'summary' || name === 'openings' || name === 'practice'
+      || name === 'explorer';
     if (redraw) this.callbacks.redraw();
   }
 
@@ -238,7 +301,264 @@ export class ReviewPanel {
     this.renderGraph(state.tree, path, current);
     this.renderMoments(path, current);
     if (this.tab === 'summary') this.renderSummary(path, state.tree.headers, current);
+    if (this.tab === 'openings') this.renderOpenings(path, current);
+    if (this.tab === 'practice') this.renderPractice(path, current);
+    if (this.tab === 'explorer') this.renderExplorer(path, current);
     this.renderCoach(state);
+  }
+
+  /**
+   * Shows a move the theory names on the board. The text gives the move in
+   * the notation a reader knows; the tree wants it as squares.
+   */
+  playMove(current, san) {
+    if (!current) return;
+    const fen = positionForNode(this.callbacks.state().tree, current).chess.fen();
+    const uci = sanToUci(fen, san);
+    if (!uci) return;
+    this.callbacks.chip(current, 'b', [uci]);
+  }
+
+  /**
+   * The opening the game follows: what the line is about, the moves theory
+   * goes on with, and the errors players make in it. The data are read once,
+   * lazily, so a game that leaves the opening never pays for them.
+   */
+  renderOpenings(path, current) {
+    const holder = $('openings-panel');
+    const moves = path.filter(item => item.move).map(item => item.move.san);
+    const key = moves.map(san => san.replace(/[+#]/g, '')).join(' ');
+    if (!key) {
+      holder.replaceChildren(make('p', 'moment-empty', 'Дебют закончился: выбранная позиция вне начальной теории.'));
+      return;
+    }
+    const wrap = document.createDocumentFragment();
+    wrap.append(make('div', 'summary-section', 'Открывающий дебют'));
+    const entry = theoryAt(moves);
+    if (!entry) {
+      wrap.append(make('p', 'moment-empty', `Для варианта «${key}» в данных нет теории.`));
+      holder.replaceChildren(wrap);
+      return;
+    }
+    const text = openingTextFor(moves, this.language);
+    if (text) {
+      const paragraph = make('p', 'opening-text');
+      appendComment(paragraph, commentTokens(text.text), (base, chipMoves) => this.callbacks.chip(current, base, chipMoves));
+      paragraph.append(make('small', 'opening-source', text.translated
+        ? (text.exact ? 'Перевод на русский.' : `Перевод на русский: описание линии «${text.line}».`)
+        : 'Оригинальный английский текст Neo: русского перевода пока нет.'));
+      wrap.append(paragraph);
+    }
+    const next = entry.next || [];
+    if (next.length) {
+      wrap.append(make('div', 'summary-section', 'Теория продолжается'));
+      const row = make('div', 'opening-next');
+      for (const san of next.slice(0, 6)) {
+        const chip = make('button', 'opening-chip', san);
+        chip.type = 'button';
+        chip.addEventListener('click', () => this.playMove(current, san));
+        row.append(chip);
+      }
+      wrap.append(row);
+    }
+    const mistakes = openingMistakes(entry, this.language);
+    if (mistakes.length) {
+      wrap.append(make('div', 'summary-section', 'Частые ошибки здесь'));
+      const list = make('div', 'opening-mistakes');
+      for (const mistake of mistakes.slice(0, 4)) {
+        const box = make('div', 'opening-mistake');
+        const head = make('button', 'opening-mistake-move', `${mistake.move} ${mistake.mark}`);
+        head.type = 'button';
+        head.addEventListener('click', () => this.playMove(current, mistake.move));
+        box.append(head);
+        if (mistake.text) {
+          const paragraph = make('p', 'opening-mistake-text');
+          appendComment(paragraph, commentTokens(mistake.text), (base, chipMoves) => this.callbacks.chip(current, base, chipMoves));
+          box.append(paragraph);
+        }
+        list.append(box);
+      }
+      wrap.append(list);
+    }
+    const shapes = parseShapes(entry.shapes);
+    if (shapes.length) {
+      const marks = make('div', 'opening-shapes');
+      marks.append(make('span', '', 'На доске:'));
+      for (const mark of shapes) {
+        const tone = { G: 'зелёный', R: 'красный', B: 'синий', Y: 'жёлтый' }[mark.tone] || '';
+        marks.append(make('span', 'opening-shape', mark.kind === 'arrow'
+          ? `${mark.from}→${mark.to} (${tone})` : `${mark.square} (${tone})`));
+      }
+      wrap.append(marks);
+    }
+    wrap.append(make('p', 'summary-section', `Глава: ${chapterName(entry.chapter, this.language)}`));
+    holder.replaceChildren(wrap);
+  }
+
+  /**
+   * Practice: the errors players make in the opening, as questions. The
+   * reader is asked to find the move the theory punishes.
+   */
+  renderPractice(path, current) {
+    const holder = $('practice-panel');
+    const moves = path.filter(item => item.move).map(item => item.move.san);
+    const entry = theoryAt(moves);
+    const wrap = document.createDocumentFragment();
+    wrap.append(make('div', 'summary-section', 'Практика дебютов'));
+    const mistakes = entry ? openingMistakes(entry, this.language) : [];
+    if (!mistakes.length) {
+      const all = this.practicePool();
+      if (!all.length) {
+        wrap.append(make('p', 'moment-empty', 'Задачи появятся, когда теория дебютов будет загружена.'));
+        holder.replaceChildren(wrap);
+        return;
+      }
+      wrap.append(make('p', 'moment-empty', 'В этом дебюте частых ошибок нет. Вот задачи из других линий:'));
+      const list = make('div', 'practice-list');
+      for (const task of all.slice(0, 5)) list.append(this.practiceCard(task, current));
+      wrap.append(list);
+      holder.replaceChildren(wrap);
+      return;
+    }
+    const list = make('div', 'practice-list');
+    for (const mistake of mistakes.slice(0, 6)) {
+      list.append(this.practiceCard({ ...mistake, line: entry.line }, current));
+    }
+    wrap.append(list);
+    holder.replaceChildren(wrap);
+  }
+
+  /** A task: the move to find, and the moves that punish it. */
+  practiceCard(mistake, current) {
+    const box = make('div', 'practice-card');
+    const head = make('div', 'practice-head');
+    head.append(make('span', '', 'Найдите ход'), make('small', '', mistake.mark || '?'));
+    box.append(head);
+    if (mistake.line) box.append(make('p', 'practice-line', `Позиция: ${mistake.line}`));
+    const answer = make('p', 'practice-answer');
+    answer.hidden = true;
+    answer.append(make('span', 'practice-punish', `Ошибочный ход: ${mistake.move}`));
+    if (mistake.punish) answer.append(make('span', 'practice-punish', `Наказание: ${mistake.punish}`));
+    if (mistake.text) {
+      const paragraph = make('p', 'opening-mistake-text');
+      appendComment(paragraph, commentTokens(mistake.text), (base, chipMoves) => this.callbacks.chip(current, base, chipMoves));
+      answer.append(paragraph);
+    }
+    box.append(answer);
+    const reveal = make('button', 'practice-reveal', 'Показать решение');
+    reveal.type = 'button';
+    reveal.addEventListener('click', () => {
+      answer.hidden = !answer.hidden;
+      reveal.textContent = answer.hidden ? 'Показать решение' : 'Скрыть решение';
+    });
+    box.append(reveal);
+    return box;
+  }
+
+  /** A few tasks from anywhere in the data, for a game outside the theory. */
+  practicePool() {
+    if (this.practiceTasks) return this.practiceTasks;
+    this.practiceTasks = [];
+    for (const entry of practiceEntries()) {
+      for (const mistake of openingMistakes(entry, this.language)) {
+        this.practiceTasks.push({ ...mistake, line: entry.line });
+        if (this.practiceTasks.length >= 40) return this.practiceTasks;
+      }
+    }
+    return this.practiceTasks;
+  }
+
+  /**
+   * The explorer: the evaluation of the position, asked of the same
+   * Stockfish 11 that stands on the page, but through the local server. The
+   * server answers with CORS headers, so the page may be served from another
+   * local port. Nothing leaves the machine.
+   */
+  renderExplorer(path, current) {
+    const holder = $('explorer-lines');
+    if (!this.explorerAsked) {
+      holder.replaceChildren(make('p', 'moment-empty',
+        'Нажмите «Спросить», чтобы увидеть оценки позиции.'));
+      return;
+    }
+    if (this.explorerBusy) {
+      holder.replaceChildren(make('p', 'moment-empty', 'Считаем…'));
+      return;
+    }
+    if (this.explorerError) {
+      holder.replaceChildren(make('p', 'moment-empty', this.explorerError));
+      return;
+    }
+    const lines = this.explorerLines || [];
+    if (!lines.length) {
+      holder.replaceChildren(make('p', 'moment-empty', 'Сервер не вернул вариантов.'));
+      return;
+    }
+    const list = make('div', 'explorer-list');
+    for (const line of lines) {
+      const row = make('div', 'explorer-line');
+      const score = make('span', 'explorer-score', line.score
+        ? (line.score.kind === 'mate' ? `#${line.score.value}`
+          : `${line.score.value >= 0 ? '+' : '−'}${(Math.abs(line.score.value) / 100).toFixed(2)}`)
+        : '—');
+      row.append(score);
+      const chips = make('span', 'explorer-pv');
+      for (const san of line.pv.slice(0, 8)) {
+        const chip = make('button', 'opening-chip', san);
+        chip.type = 'button';
+        chip.addEventListener('click', () => this.playMove(current, san));
+        chips.append(chip);
+      }
+      row.append(chips);
+      list.append(row);
+    }
+    holder.replaceChildren(list);
+  }
+
+  /**
+   * Asks the local server for the evaluation of the current position. The
+   * server is the one that runs the engine; the browser only reads.
+   */
+  async askExplorer() {
+    const base = ($('explorer-url').value || '').trim().replace(/\/+$/, '');
+    if (!base) {
+      this.explorerError = 'Укажите адрес локального сервера.';
+      this.explorerAsked = true; this.explorerLines = [];
+      this.renderExplorer([], this.callbacks.state()?.selected); return;
+    }
+    this.explorerBusy = true; this.explorerError = ''; this.explorerAsked = true;
+    this.explorerLines = [];
+    this.renderExplorer([], null);
+    try {
+      const state = this.callbacks.state();
+      const fen = state.tree ? state.tree.initialFen : undefined;
+      const moves = lineThrough(state.selected).filter(item => item.move).map(item => item.move.lan);
+      const url = `${base}/api/explore?fen=${encodeURIComponent(fen)}`
+        + `&moves=${encodeURIComponent(moves.join(' '))}&multipv=3`;
+      const answer = await fetch(url, { headers: { Accept: 'application/json' } });
+      const data = await answer.json();
+      if (data.error) this.explorerError = `Сервер: ${data.error}`;
+      else {
+        // The engine writes squares; the reader knows the algebraic notation.
+        const position = new Chess(fen);
+        for (const uci of moves) {
+          const from = uci.slice(0, 2), to = uci.slice(2, 4);
+          const found = position.moves({ square: from, verbose: true })
+            .find(candidate => candidate.to === to);
+          if (found) position.move(found);
+        }
+        this.explorerLines = (data.lines || []).map(line => ({
+          score: line.score,
+          pv: uciToSan(position.fen(), line.pv || []),
+        }));
+      }
+    } catch (error) {
+      this.explorerError = `Сервер недоступен (${error.message}). Проверьте, что он запущен.`;
+      this.explorerLines = [];
+    } finally {
+      this.explorerBusy = false;
+      this.renderExplorer([], this.callbacks.state()?.selected);
+    }
   }
 
   renderGraph(tree, path, current) {
@@ -397,6 +717,12 @@ export class ReviewPanel {
       text.replaceChildren(fragment);
       for (const theme of comment.themes) themes.append(make('span', 'coach-theme', (this.language === 'en' ? THEMES_EN : RU_THEMES)[theme] || theme));
       this.mood = comment.mood;
+      // The sound of the verdict, once for each new one.
+      const key = `${current.key || ''}:${cls}`;
+      if (this.sound && key !== this.lastSoundKey) {
+        this.lastSoundKey = key;
+        playSound(soundForVerdict(moveClassLabel(review, 'ru')), { volume: 0.8 });
+      }
     } else {
       badge.textContent = '✦'; title.textContent = moveLabel(current.move); score.textContent = '—';
       verdictLine.textContent = '';

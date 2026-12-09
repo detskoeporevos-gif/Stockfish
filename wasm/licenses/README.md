@@ -33,3 +33,18 @@ the ones LichessNeo reads off the materials it shows
 (`src/content/packs/materials.ts`), likewise MIT. The Russian sentences over
 the coach's comment are our own translation of Neo's English templates, which
 ship no Russian.
+
+The opening theory under `vendor/lichessneo/openings/` is LichessNeo's own
+opening data (`tools/openings/theory/*.json`, MIT, © 2026 Théophile Wallez).
+Its texts are in part rewritten and translated from Wikibooks' "Chess Opening
+Theory" and from Wikipedia's articles on the openings, which are licensed
+under the Creative Commons Attribution-ShareAlike 4.0 International licence
+(CC BY-SA 4.0); the attribution and the licence text are in
+`vendor/lichessneo/openings/wikibooks-opening-theory.txt` and
+`vendor/lichessneo/openings/chess-openings.txt`. The Russian texts of the main
+lines in `source/wasm/neo-openings.mjs` are our own translation of that
+material and are distributed under the same terms.
+
+The review's sounds are synthesised by the browser itself; no audio file is
+bundled, loaded or stored.
+

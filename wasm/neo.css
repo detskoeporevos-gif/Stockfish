@@ -65,8 +65,9 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 .engine-line { color: #ceceda; }
 .engine-line:not(:disabled):hover { background: #292a38; color: white; }
 .review-workspace { flex: 0 0 auto; min-width: 0; padding: 9px 9px 0; }
-.review-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border: 1px solid #303039; border-radius: 8px; background: #111116; }
-.review-tabs button { min-width: 0; min-height: 28px; border: 0; border-radius: 6px; color: #9999a8; background: transparent; font-size: 11px; font-weight: 700; }
+.review-tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; padding: 3px; border: 1px solid #303039; border-radius: 8px; background: #111116; }
+.review-tabs button { min-width: 0; min-height: 28px; padding: 0 2px; border: 0; border-radius: 6px; color: #9999a8; background: transparent; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.review-tabs button::after { content: none; }
 .review-tabs button:hover { color: #eeeef5; }
 .review-tabs button[aria-selected="true"] { background: #30303a; color: #fafaff; box-shadow: 0 1px 4px #0004; }
 .graph-frame { position: relative; height: 90px; margin-top: 9px; overflow: hidden; border: 1px solid #303039; border-radius: 7px; background: #26262d; }
@@ -217,6 +218,12 @@ button.coach-chip:hover { border-color: #929cff; background: #484b74; }
   .coach-actions { grid-template-columns: 1fr 1fr; }
   .coach-verdict { font-size: 11px; }
   .graph-label small { display: none; }
+  .review-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* The narrow screen gets shorter names; the full ones stay for the reader
+     of the page and for the screen reader. */
+  .review-tabs button { font-size: 9px; letter-spacing: -0.2px; }
+  .review-tabs button > span { display: none; }
+  .review-tabs button::after { content: attr(data-short); }
 }
 @media (prefers-reduced-motion: reduce) { .eval-white { transition: none; } }
 
@@ -243,6 +250,54 @@ button.coach-chip:hover { border-color: #929cff; background: #484b74; }
 .summary-phase:last-child { border-bottom: 0; }
 .summary-phase small { color: #82828f; font-size: 9px; }
 .summary-phase strong { color: #e6e6ee; font-size: 11px; text-align: right; }
+
+/* The opening theory and the practice that goes with it. */
+.openings-panel, .practice-panel { padding: 4px 2px 2px; }
+.opening-text { margin: 4px 0 0; color: #c9c9d4; font-size: 11px; line-height: 1.55; }
+.opening-source { display: block; margin-top: 5px; color: #82828f; font-size: 9px; font-style: italic; }
+.opening-next { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.opening-chip { padding: 2px 7px; border: 1px solid #44445a; border-radius: 5px; background: #2a2a38;
+  color: #e8e8f2; font-size: 10px; font-weight: 700; }
+.opening-chip:hover { border-color: #929cff; background: #373a5e; }
+.opening-mistakes { display: grid; gap: 6px; margin-top: 5px; }
+.opening-mistake { padding: 6px 8px; border: 1px solid #2c2c35; border-radius: 6px; background: #1b1b22; }
+.opening-mistake-move { padding: 1px 6px; border: 1px solid #6b4a2a; border-radius: 4px; background: #3a2a18;
+  color: #ffca7a; font-size: 10px; font-weight: 750; }
+.opening-mistake-move:hover { background: #4a351d; }
+.opening-mistake-text { margin: 5px 0 0; color: #b9b9c4; font-size: 10px; line-height: 1.5; }
+.opening-shapes { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px;
+  color: #82828f; font-size: 9px; }
+.opening-shape { padding: 1px 5px; border: 1px solid #33333f; border-radius: 4px; background: #202028;
+  color: #c3c3d0; font-size: 9px; }
+.practice-list { display: grid; gap: 7px; margin-top: 5px; }
+.practice-card { padding: 7px 9px; border: 1px solid #2c2c35; border-radius: 6px; background: #1b1b22; }
+.practice-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  color: #e8e8f2; font-size: 11px; font-weight: 700; }
+.practice-head small { color: #ffb86b; font-size: 10px; }
+.practice-answer { margin: 6px 0 0; color: #b9b9c4; font-size: 10px; line-height: 1.5; }
+.practice-line { margin: 4px 0 0; color: #82828f; font-size: 9px; }
+.practice-punish { display: block; margin-bottom: 4px; color: #8be0a0; font-weight: 700; }
+.practice-reveal { margin-top: 7px; padding: 3px 9px; border: 1px solid #44445a; border-radius: 5px;
+  background: #2a2a38; color: #e8e8f2; font-size: 10px; font-weight: 700; }
+.practice-reveal:hover { border-color: #929cff; background: #373a5e; }
+
+/* The explorer: a local server answers with the evaluation of the position. */
+.explorer-panel { padding: 4px 2px 2px; }
+.explorer-head { display: flex; align-items: flex-end; gap: 6px; }
+.explorer-field { display: grid; gap: 3px; flex: 1 1 auto; min-width: 0; }
+.explorer-field span { color: #82828f; font-size: 9px; }
+.explorer-field input { width: 100%; min-width: 0; padding: 5px 7px; border: 1px solid #34343c;
+  border-radius: 6px; background: #17171d; color: #f0f0f6; font-size: 11px; }
+.explorer-head button { flex: 0 0 auto; padding: 6px 12px; border: 1px solid #44445a; border-radius: 6px;
+  background: #2a2a38; color: #e8e8f2; font-size: 11px; font-weight: 700; }
+.explorer-head button:hover { border-color: #929cff; background: #373a5e; }
+.explorer-note { margin: 7px 0 0; color: #82828f; font-size: 9px; line-height: 1.5; }
+.explorer-lines { margin-top: 6px; }
+.explorer-list { display: grid; gap: 5px; }
+.explorer-line { display: grid; grid-template-columns: 52px 1fr; align-items: start; gap: 7px;
+  padding: 5px 7px; border: 1px solid #2c2c35; border-radius: 6px; background: #1b1b22; }
+.explorer-score { color: #8be0a0; font-size: 11px; font-weight: 750; text-align: right; }
+.explorer-pv { display: flex; flex-wrap: wrap; gap: 4px; }
 
 /* A light counterpart of the dark Neo layout. The board and the piece set
    stay as they are; only the surfaces around them change. */
@@ -313,6 +368,25 @@ button.coach-chip:hover { border-color: #929cff; background: #484b74; }
 :root[data-ui-theme="light"] .summary-radar__label { fill: #6a6d7d; }
 :root[data-ui-theme="light"] .summary-phase { border-bottom-color: #e2e5ee; color: #43465a; }
 :root[data-ui-theme="light"] .summary-phase strong { color: #24262e; }
+:root[data-ui-theme="light"] .opening-text, :root[data-ui-theme="light"] .opening-mistake-text,
+:root[data-ui-theme="light"] .practice-answer { color: #43465a; }
+:root[data-ui-theme="light"] .opening-source { color: #868a9b; }
+:root[data-ui-theme="light"] .opening-chip, :root[data-ui-theme="light"] .practice-reveal {
+  background: #e6e9f5; border-color: #d3d6e0; color: #2a2d38; }
+:root[data-ui-theme="light"] .opening-chip:hover, :root[data-ui-theme="light"] .practice-reveal:hover {
+  background: #d8ddf2; border-color: #b9bfd8; }
+:root[data-ui-theme="light"] .opening-mistake, :root[data-ui-theme="light"] .practice-card {
+  background: #f6f7fb; border-color: #dcdee8; }
+:root[data-ui-theme="light"] .opening-mistake-move { background: #f5e6c8; border-color: #e0c795; color: #7a5a10; }
+:root[data-ui-theme="light"] .opening-shape { background: #f1f3f9; border-color: #dcdee8; color: #43465a; }
+:root[data-ui-theme="light"] .practice-head { color: #1e2028; }
+:root[data-ui-theme="light"] .practice-punish { color: #2f7a45; }
+:root[data-ui-theme="light"] .explorer-field input { background: #ffffff; border-color: #d3d6e0; color: #24262e; }
+:root[data-ui-theme="light"] .explorer-head button { background: #e6e9f5; border-color: #d3d6e0; color: #2a2d38; }
+:root[data-ui-theme="light"] .explorer-head button:hover { background: #d8ddf2; border-color: #b9bfd8; }
+:root[data-ui-theme="light"] .explorer-note, :root[data-ui-theme="light"] .explorer-field span { color: #868a9b; }
+:root[data-ui-theme="light"] .explorer-line { background: #f6f7fb; border-color: #dcdee8; }
+:root[data-ui-theme="light"] .explorer-score { color: #2f7a45; }
 :root[data-ui-theme="light"] .fold-panel { background: #ffffff; border-color: #dcdee8; }
 :root[data-ui-theme="light"] .fold-panel summary strong { color: #24262e; }
 :root[data-ui-theme="light"] .fold-panel summary small { color: #73768a; }

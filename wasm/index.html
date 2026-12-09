@@ -62,11 +62,27 @@
           </section>
           <section class="review-workspace" aria-label="Разбор с тренером">
             <div class="review-tabs" role="tablist" aria-label="Режим панели">
-              <button type="button" role="tab" id="tab-summary" aria-selected="false" aria-controls="review-summary">Обзор</button>
-              <button type="button" role="tab" id="tab-review" aria-selected="true" aria-controls="review-content">Разбор</button>
-              <button type="button" role="tab" id="tab-moves" aria-selected="false" aria-controls="moves-panel">Ходы</button>
+              <button type="button" role="tab" id="tab-summary" aria-selected="false" aria-controls="review-summary" data-short="Обзор"><span>Обзор</span></button>
+              <button type="button" role="tab" id="tab-review" aria-selected="true" aria-controls="review-content" data-short="Разбор"><span>Разбор</span></button>
+              <button type="button" role="tab" id="tab-openings" aria-selected="false" aria-controls="openings-panel" data-short="Дебют"><span>Дебют</span></button>
+              <button type="button" role="tab" id="tab-practice" aria-selected="false" aria-controls="practice-panel" data-short="Задачи"><span>Практика</span></button>
+              <button type="button" role="tab" id="tab-explorer" aria-selected="false" aria-controls="explorer-panel" data-short="Оценки"><span>Эксплорер</span></button>
+              <button type="button" role="tab" id="tab-moves" aria-selected="false" aria-controls="moves-panel" data-short="Ходы"><span>Ходы</span></button>
             </div>
             <div id="review-summary" class="review-summary" role="tabpanel" aria-labelledby="tab-summary" hidden></div>
+            <div id="openings-panel" class="openings-panel" role="tabpanel" aria-labelledby="tab-openings" hidden></div>
+            <div id="practice-panel" class="practice-panel" role="tabpanel" aria-labelledby="tab-practice" hidden></div>
+            <div id="explorer-panel" class="explorer-panel" role="tabpanel" aria-labelledby="tab-explorer" hidden>
+              <div class="explorer-head">
+                <label class="explorer-field">
+                  <span>Сервер оценок</span>
+                  <input type="url" id="explorer-url" placeholder="http://127.0.0.1:8080" spellcheck="false">
+                </label>
+                <button type="button" id="explorer-go">Спросить</button>
+              </div>
+              <p class="explorer-note" id="explorer-note">Оценки даёт тот же Stockfish 11, что стоит на странице, — через локальный сервер. Обращений к внешним шахматным сайтам нет.</p>
+              <div id="explorer-lines" class="explorer-lines"></div>
+            </div>
             <div id="review-content" role="tabpanel" aria-labelledby="tab-review">
               <div class="graph-frame">
                 <div class="graph-label"><span>⌁</span> Преимущество <small>· за белых</small></div>
@@ -137,6 +153,7 @@
             </div>
             <label class="check-row"><input id="coach-motion" type="checkbox" checked> Анимированный 3D-тренер</label>
             <label class="check-row"><input id="coach-drawings" type="checkbox" checked> Показывать идеи тренера на доске</label>
+            <label class="check-row"><input id="coach-sound" type="checkbox"> Звук разбора</label>
             <p class="profile-note">Без WebGL и при уменьшении анимации показывается изображение тренера. Все файлы хранятся локально.</p>
           </div>
         </details>

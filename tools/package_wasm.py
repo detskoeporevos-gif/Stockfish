@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RUNTIME_FILES = [
     "index.html", "style.css", "neo.css", "app.mjs", "analysis.mjs", "game-tree.mjs", "engine-client.mjs",
     "neo-adapter.mjs", "neo-tree.mjs", "neo-ru.mjs", "neo-ui.mjs",
-    "neo-profile.mjs", "neo-radar.mjs",
+    "neo-profile.mjs", "neo-radar.mjs", "neo-openings.mjs", "neo-sound.mjs",
     "engine-worker.js", "node-uci.cjs", "stockfish-core.js", "stockfish-core.wasm",
     "stockfish-setting.ini", "stockfish-classic.ini", "serve_wasm.py", "README.ru.txt",
     "vendor/chess.mjs", "vendor/chess.LICENSE", "vendor/README.md",
@@ -34,6 +34,14 @@ RUNTIME_FILES += [
 RUNTIME_FILES += [
     "vendor/lichessneo/" + path.relative_to(ROOT / "wasm/vendor/lichessneo").as_posix()
     for path in sorted((ROOT / "wasm/vendor/lichessneo/img").rglob("*.webp"))
+]
+
+# The opening theory: the chapters the browser reads on demand, and the
+# licences their texts come under.
+RUNTIME_FILES += [
+    "vendor/lichessneo/openings/" + path.name
+    for path in sorted((ROOT / "wasm/vendor/lichessneo/openings").glob("*"))
+    if path.is_file()
 ]
 
 
