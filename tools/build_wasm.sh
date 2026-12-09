@@ -41,6 +41,7 @@ cp wasm/engine-worker.js wasm/node-uci.cjs wasm/index.html wasm/style.css wasm/n
   wasm/app.mjs wasm/analysis.mjs wasm/game-tree.mjs wasm/engine-client.mjs \
   wasm/neo-adapter.mjs wasm/neo-tree.mjs wasm/neo-ru.mjs wasm/neo-ui.mjs \
   wasm/neo-profile.mjs wasm/neo-radar.mjs wasm/neo-openings.mjs wasm/neo-sound.mjs wasm/README.ru.txt \
+  wasm/neo-openings-ru.mjs wasm/neo-mistakes-ru.mjs \
   wasm/liaccount.mjs wasm/li-games.mjs \
   tools/serve_wasm.py "$OUT/"
 mkdir -p "$OUT/vendor" "$OUT/licenses"

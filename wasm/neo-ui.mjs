@@ -398,6 +398,8 @@ export class ReviewPanel {
           const paragraph = make('p', 'opening-mistake-text');
           appendComment(paragraph, commentTokens(mistake.text), (base, chipMoves) => this.callbacks.chip(current, base, chipMoves));
           box.append(paragraph);
+          if (this.language === 'ru' && !mistake.translated)
+            box.append(make('small', 'opening-source', 'Оригинальный английский текст Neo: русского перевода пока нет.'));
         }
         list.append(box);
       }

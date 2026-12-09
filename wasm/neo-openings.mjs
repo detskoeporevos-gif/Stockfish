@@ -8,6 +8,8 @@
 // never pays for them. The texts come in English and French; the Russian ones
 // are ours and cover the lines a club player meets most.
 import { Chess } from './vendor/chess.mjs';
+import { RU_THEORY, RU_CHAPTERS } from './neo-openings-ru.mjs';
+import { RU_MISTAKES } from './neo-mistakes-ru.mjs';
 
 const DATA_URL = 'vendor/lichessneo/openings/';
 
@@ -23,16 +25,7 @@ const CHAPTERS = [
 
 // Our Russian texts for the lines a player meets most. The rest keeps Neo's
 // English, marked as such rather than passed off as a translation.
-const RU = {
-  'e4': 'Королевская пешка берёт под контроль сразу d5 и f5, открывая ферзя и слона по светлым полям. Это самый популярный первый ход: партия быстро вскрывается, фигуры выходят, рано возникают тактические удары. Главные ответы чёрных бьются за центр каждый по-своему: {e5} встречает пешку в лоб, {c5} (сицилианская) атакует [d4] с фланга, {e6} и {c6} готовят встречный [d5].',
-  'e4 e5': 'Открытая партия: чёрные повторяют белых, забирают равную долю центра и освобождают тёмного слона и ферзя. Пешка на [e5] останавливает белого коня, а чёрный ферзь выходит на открытую диагональ. Дальше решает, кто первым разменяет ферзя на ладью и начнёт атаку на короля.',
-  'e4 e5 Nf3': 'Конь выходит на сильнейшую клетку, бьёт пешку на [e5] и приближает белых к рокировке. Чёрным теперь надо думать о пешке: {Nc6} закрывает коня, {Nf6} атакует [e5] и готови [d5], {d6} строит пешечный занавес и готови [e6] и [c6].',
-  'e4 c5': 'Сицилианская защита: чёрные не берут центр пешкой, а подрывают его [c5] и уходят на фланг, {d6} или {e6}. Партия становится острой и несимметричной: белые давят на фланге g, чёрные идут встречной атакой на стороне короля.',
-  'e4 e6': 'Французская защита: чёрные оставляют центр белым, но укрепляют его пунктом [d5] и готовят [f5] или [c5]. Белые получают простор, чёрные — твёрдую позицию и контратаки. Ключ к партии — как белые разменяют ферзя на ладью в центре.',
-  'd4': 'Ферзовая пешка забирает центр [d4] и [e4] и открывает слона на [c1]. Это второй по популярности первый ход: чёрные отвечают [d5] (закрытый центр) или {Nf6} и {c5} (с Sicilian' + "'" + 's countergambit), и партия идёт совсем иначе, чем в открытой.',
-  'd4 d5': 'Закрытый центр: чёрные ставят ладью рядом с пешкой и играют на [e4] или [c4]. Белые могут обменять пешки и начать наступление на ферзя ([c4] — «разменная линия»), но это даёт чёрным контроль над центром.',
-  'c4': 'Английское начало: белые бьют [d4] и [e4] одним ладейным заходом, получая косяк на ферзя и лёгкую позицию для слонов. Популярно и спокойно: борьба идёт за [d5], а не за центр, и часто переходит в симметричную middlegame-позицию.',
-};
+const RU = RU_THEORY;
 
 const RU_MOVES = {
   'e4': ['e5', 'c5', 'e6', 'c6', 'd5', 'Nf6'],
@@ -109,20 +102,7 @@ export function theoryOfFen(fen, moves = []) {
 }
 
 /** The chapter's name, in Russian, for the reader. */
-const CHAPTER_RU = {
-  'first-moves': 'Первые ходы', core: 'Основные дебюты', 'open-games': 'Открытые партии',
-  'e4-sidelines': 'Побочные варианты за 1.e4', 'e5-defences': 'Ответы на 1.e4 e5',
-  italian: 'Итальянская партия', sicilian: 'Сицилианская защита', french: 'Французская защита',
-  'caro-kann': 'Защита Каро-Канн', scandinavian: 'Скандинавская защита', petrov: 'Защита Петрова',
-  'queens-pawn': 'Ферзовая пешка', 'queens-gambit': 'Ферзовый гамбит', 'queens-gambit-declined': 'Отказанный ферзовый гамбит',
-  slav: 'Славянская защита', 'semi-slav': 'Полуславянская защита', dutch: 'Голландская защита',
-  'kings-indian': 'Защита Кings Indian', 'nimzo-indian': 'Защита Нимцо-Индиан', grunfeld: 'Защита Грюнфельда',
-  benoni: 'Защита Бенони', catalan: 'Каталонская защита', bogo: 'Защита Бого', 'pirc-modern': 'Защита Пирца',
-  philidor: 'Защита Филидора', 'four-knights': 'Четыре коня', vienna: 'Венская защита', scotch: 'Шотландская партия',
-  danish: 'Датская защита', bishop: 'Лондонская система', english: 'Английское начало',
-  'kings-gambit': 'Королевский гамбит', alekhine: 'Защита Алехина', 'd4-gambits': 'Гамбиты за белых',
-  flank: 'Фланговые дебюты', 'indian-sidelines': 'Индийские варианты',
-};
+const CHAPTER_RU = RU_CHAPTERS;
 
 export function chapterName(chapter, language = 'ru') {
   if (language === 'en') return chapter;
@@ -172,17 +152,26 @@ export function theoryMoves(entry, position) {
 
 /**
  * The errors players make in this opening, each with its move, its mark, the
- * moves that punish it and what the coach says.
+ * moves that punish it and what the coach says. Our Russian text is used when
+ * we have one; otherwise Neo's English, which the reader is told about.
  */
 export function openingMistakes(entry, language = 'ru') {
   if (!entry?.mistakes?.length) return [];
-  return entry.mistakes.map(mistake => ({
-    move: mistake.move,
-    mark: mistake.mark || '?',
-    punish: mistake.punish || '',
-    text: language === 'fr' ? (mistake.fr || mistake.en) : (mistake.en || ''),
-    shapes: mistake.shapes || [],
-  }));
+  const line = keyOf(entry.line.split(' '));
+  return entry.mistakes.map(mistake => {
+    const russian = RU_MISTAKES[`${line}|${mistake.move}`];
+    const text = language === 'fr' ? (mistake.fr || mistake.en)
+      : language === 'ru' ? (russian || mistake.en || '')
+      : (mistake.en || '');
+    return {
+      move: mistake.move,
+      mark: mistake.mark || '?',
+      punish: mistake.punish || '',
+      text,
+      translated: language === 'ru' ? Boolean(russian) : language === 'en',
+      shapes: mistake.shapes || [],
+    };
+  });
 }
 
 /**
