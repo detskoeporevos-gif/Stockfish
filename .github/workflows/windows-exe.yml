@@ -76,3 +76,34 @@ jobs:
         run: |
           "[Download Windows x64 build](${{ steps.artifact.outputs.artifact-url }})" >> $env:GITHUB_STEP_SUMMARY
           Get-Content artifact/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
+
+  # The executable is put into a release, so it is downloaded as the file
+  # itself and not wrapped in a zip.
+  release:
+    needs: windows-x64
+    if: github.event_name == 'push' && github.ref != 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: stockfish-11-tactical-windows-x64
+          path: package
+
+      - name: Make the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: windows-${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          cd package
+          echo "### Сборка для Windows $TAG" > notes.md
+          echo "" >> notes.md
+          echo "Запустите stockfish-11-tactical-x64.exe — это обычная программа." >> notes.md
+          gh release create "$TAG" stockfish-11-tactical-x64.exe SHA256SUMS.txt \
+            --title "Сборка для Windows $TAG" --notes-file notes.md --target "$GITHUB_SHA" || \
+            gh release upload "$TAG" stockfish-11-tactical-x64.exe SHA256SUMS.txt --clobber
+          echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"

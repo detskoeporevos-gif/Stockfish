@@ -99,3 +99,35 @@ jobs:
         run: |
           echo '[Download WebAssembly build](${{ steps.artifact.outputs.artifact-url }})' >> "$GITHUB_STEP_SUMMARY"
           cat artifact/SHA256SUMS-wasm.txt >> "$GITHUB_STEP_SUMMARY"
+
+  # The archive of the browser build is put into a release, so it is
+  # downloaded as the file itself.
+  release:
+    needs: wasm
+    if: github.event_name == 'push' && github.ref != 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: stockfish-11-tactical-wasm
+          path: package
+
+      - name: Make the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: wasm-${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          cd package
+          echo "### Браузерная сборка $TAG" > notes.md
+          echo "" >> notes.md
+          echo "Распакуйте архив и откройте index.html через локальный сервер:" >> notes.md
+          echo "python3 serve_wasm.py --port 8080" >> notes.md
+          gh release create "$TAG" stockfish-11-tactical-wasm.zip SHA256SUMS-wasm.txt \
+            --title "Браузерная сборка $TAG" --notes-file notes.md --target "$GITHUB_SHA" || \
+            gh release upload "$TAG" stockfish-11-tactical-wasm.zip SHA256SUMS-wasm.txt --clobber
+          echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"
