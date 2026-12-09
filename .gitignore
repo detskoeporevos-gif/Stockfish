@@ -31,6 +31,11 @@ package-lock.json
 /android/app/src/main/assets/public/
 /android/capacitor-cordova-android-plugins/
 
+# The key of the release build is a secret and never goes into the repository
+/android/keystore.properties
+/android/*.keystore
+/android/*.jks
+
 
 # Optional dependencies for rebuilding the vendored LichessNeo bundles
 /wasm/vendor/lichessneo/node_modules/

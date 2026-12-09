@@ -90,6 +90,17 @@ jobs:
       - name: Prepare the Android package
         run: npx cap sync android
 
+      # The key of the release build is a secret. Without it the package is
+      # built unsigned, and it can only be installed with a trick.
+      - name: Make the key of the release build
+        shell: bash
+        env:
+          LIANALYSIS_KEYSTORE_BASE64: ${{ secrets.LIANALYSIS_KEYSTORE_BASE64 }}
+          LIANALYSIS_KEYSTORE_PASSWORD: ${{ secrets.LIANALYSIS_KEYSTORE_PASSWORD }}
+          LIANALYSIS_KEY_ALIAS: ${{ secrets.LIANALYSIS_KEY_ALIAS }}
+          LIANALYSIS_KEY_PASSWORD: ${{ secrets.LIANALYSIS_KEY_PASSWORD }}
+        run: ./tools/make_release_key.sh
+
       - name: Build the package
         shell: bash
         run: |
@@ -108,16 +119,20 @@ jobs:
         run: |
           ls -la android/app/build/outputs/apk/release/
           ls -la android/app/build/outputs/bundle/release/
-          test -f android/app/build/outputs/apk/release/app-release.apk
-          test -f android/app/build/outputs/bundle/release/app-release.aab
+          apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          aab=$(find android/app/build/outputs/bundle/release -name '*.aab' | head -1)
+          test -n "$apk" || { echo 'APK не собран' >&2; exit 1; }
+          test -n "$aab" || { echo 'AAB не собран' >&2; exit 1; }
+          echo "APK: $apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "AAB: $aab" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the package
         uses: actions/upload-artifact@v7
         with:
           name: lianalysis-android
           path: |
-            android/app/build/outputs/apk/release/app-release.apk
-            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 30
 
