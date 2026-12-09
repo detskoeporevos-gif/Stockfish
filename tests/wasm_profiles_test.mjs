@@ -27,18 +27,25 @@ if (!existsSync(join(build, 'stockfish-core.wasm'))) {
 
 /** Asks the engine to load a profile and returns what it says. */
 function load(file) {
-  const script = ['uci', 'isready',
-    `setoption name Settings File value /${file}`, 'isready',
-    'setoption name Load Settings', 'isready', 'quit'].join('\n');
   return new Promise((resolve, reject) => {
     const child = spawn('node', [join(build, 'node-uci.cjs')], { cwd: build });
     let output = '';
-    child.stdout.on('data', chunk => { output += chunk; });
+    let sent = false;
+    child.stdout.on('data', chunk => {
+      output += chunk;
+      // The engine answers when it is ready; only then the profile is set.
+      if (!sent && output.includes('readyok')) {
+        sent = true;
+        child.stdin.write([
+          `setoption name Settings File value /${file}`, 'isready',
+          'setoption name Load Settings', 'isready', 'quit', '',
+        ].join('\n'));
+      }
+    });
     child.stderr.on('data', () => {});
     child.on('error', reject);
     child.on('close', () => resolve(output));
-    // The engine reads line by line and quits when the input ends.
-    child.stdin.end(script + '\n');
+    child.stdin.write('uci\nisready\n');
   });
 }
 

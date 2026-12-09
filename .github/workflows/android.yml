@@ -1,0 +1,113 @@
+name: Сборка приложения LiAnalysis для Android
+
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'wasm/**'
+      - 'tools/**'
+      - 'android/**'
+      - 'src/**'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/android.yml'
+  pull_request:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Emscripten SDK 6.0.9
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.9
+          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.9
+
+      - name: Build the engine and the web part
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          ./tools/build_wasm.sh
+
+      - name: Test the web part
+        run: |
+          node tests/wasm_analysis_test.mjs
+          node tests/wasm_game_tree_test.mjs
+          node tests/wasm_engine_client_test.mjs
+          node tests/wasm_liaccount_test.mjs
+          node tests/wasm_neo_adapter_test.mjs
+          node tests/wasm_neo_tree_test.mjs
+          node tests/wasm_neo_profile_test.mjs
+          node tests/wasm_neo_openings_test.mjs
+          node tests/wasm_profiles_test.mjs
+
+      - name: Put the web part into the package
+        run: node tools/sync_android.mjs
+
+      - name: Check the package
+        run: node tests/android_package_test.mjs
+
+      - name: Install the Capacitor modules
+        run: npm install --no-audit --no-fund
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept the licences
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Build the package
+        shell: bash
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - name: Check the package
+        shell: bash
+        run: |
+          ls -la android/app/build/outputs/apk/release/
+          ls -la android/app/build/outputs/bundle/release/
+          test -f android/app/build/outputs/apk/release/app-release.apk
+          test -f android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: lianalysis-android
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Add the download link to the summary
+        shell: bash
+        run: |
+          echo "### LiAnalysis для Android" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Скачать APK и AAB](${{ steps.upload.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"

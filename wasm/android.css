@@ -1,0 +1,99 @@
+/* Адаптация под телефон.
+   Эти правила применяются только внутри приложения: класс android ставит
+   скрипт, когда страница открыта в приложении на Android.
+   Здесь — то, чего не умеет обычный браузер: безопасные зоны экрана,
+   настоящий «назад», кнопки под большой палец и бережное отношение к
+   жестам. Без этого файла страница работает как обычно. */
+
+.android {
+  /* Вырезы и «челки» телефонов: содержимое не должно под них залезать. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+.android .topbar {
+  height: auto;
+  padding-top: var(--safe-top);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.android .topbar-inner {
+  height: auto;
+  min-height: 52px;
+  padding: 7px 12px;
+  gap: 12px;
+}
+
+.android .brand { font-size: 18px; }
+.android .brand-mark { font-size: 26px; }
+.android .topnav { display: none; }
+.android .local-badge { font-size: 10px; padding: 3px 8px; margin-left: auto; }
+
+/* Списки листаются свободно, и прокрутка не уезжает на соседний список. */
+.android .games-list,
+.android .games-panel,
+.android .analysis-main,
+.android .moves-panel {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Кнопки под палец: то, что можно нажать, крупнее и с откликом. */
+.android button,
+.android select,
+.android input[type="text"],
+.android input[type="url"],
+.android input[type="number"] {
+  min-height: 38px;
+}
+
+.android button:active {
+  transform: scale(0.97);
+  opacity: 0.9;
+}
+
+/* Нижняя часть экрана: поля под домашней полосой жестов. */
+.android .app-shell {
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+
+.android .review-tabs button {
+  min-height: 34px;
+}
+
+/* Поле ввода не должно прятаться под клавиатуру. */
+.android input:focus,
+.android textarea:focus,
+.android select:focus {
+  outline: 2px solid #929cff;
+  outline-offset: 1px;
+}
+
+/* Полоса прокрутки — тонкая, чтобы не мешала доске. */
+.android ::-webkit-scrollbar { width: 4px; height: 4px; }
+
+/* Уменьшенная анимация: на телефоне она по умолчанию почти не нужна. */
+@media (prefers-reduced-motion: reduce) {
+  .android * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Ландшафт на телефоне: доска и панели рядом, а не друг под другом. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .android .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "board side" "under side" "insight side";
+    align-items: start;
+  }
+  .android .analysis-main { max-height: 260px; }
+}

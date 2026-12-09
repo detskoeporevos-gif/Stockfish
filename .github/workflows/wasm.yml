@@ -47,6 +47,8 @@ jobs:
           node tests/wasm_neo_tree_test.mjs
           node tests/wasm_neo_profile_test.mjs
           node tests/wasm_neo_openings_test.mjs
+          node tests/wasm_liaccount_test.mjs
+          node tests/wasm_profiles_test.mjs
           node tests/wasm_uci_test.cjs build/wasm src/stockfish
 
       - name: Test the local explorer server

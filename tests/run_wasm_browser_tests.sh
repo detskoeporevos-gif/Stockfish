@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 for test in tests/wasm_browser_test.cjs tests/wasm_auto_race_test.cjs tests/wasm_neo_browser_test.cjs \
-  tests/wasm_neo_sound_test.cjs; do
+  tests/wasm_neo_sound_test.cjs tests/wasm_android_browser_test.cjs; do
   log=$(mktemp)
   if node "$test" >"$log" 2>&1; then
     cat "$log"

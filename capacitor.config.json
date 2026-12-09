@@ -1,0 +1,14 @@
+{
+  "appId": "org.lianalysis.app",
+  "appName": "LiAnalysis",
+  "webDir": "build/wasm",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "webContentsDebuggingEnabled": false,
+    "backgroundColor": "#111116"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

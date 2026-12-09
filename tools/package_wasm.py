@@ -7,10 +7,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNTIME_FILES = [
-    "index.html", "style.css", "neo.css", "app.mjs", "analysis.mjs", "game-tree.mjs", "engine-client.mjs",
+    "index.html", "style.css", "neo.css", "android.css", "app.mjs", "analysis.mjs", "game-tree.mjs", "engine-client.mjs",
     "neo-adapter.mjs", "neo-tree.mjs", "neo-ru.mjs", "neo-ui.mjs",
     "neo-profile.mjs", "neo-radar.mjs", "neo-openings.mjs", "neo-sound.mjs",
-    "neo-openings-ru.mjs", "neo-mistakes-ru.mjs",
+    "neo-openings-ru.mjs", "neo-mistakes-ru.mjs", "android.mjs",
     "liaccount.mjs", "li-games.mjs",
     "engine-worker.js", "node-uci.cjs", "stockfish-core.js", "stockfish-core.wasm",
     "stockfish-setting.ini", "stockfish-classic.ini", "stockfish-agrofish.ini",
