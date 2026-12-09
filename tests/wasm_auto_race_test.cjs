@@ -32,6 +32,7 @@ const { startServer } = require('./wasm_test_server.cjs');
           else if (command === 'isready') answer('readyok');
           else if (typeof command === 'string' && command.startsWith('setoption name Threads value ')) this.threads = Number(command.split(' ').at(-1));
           else if (command === 'setoption name Save Settings') answer('info string Settings saved to /saved-profile.ini');
+          else if (command === 'setoption name Load Settings') answer('info string Settings loaded from /stockfish-classic.ini');
           else if (command && command.type === 'read-file') answer({ type: 'file-result', requestId: command.requestId, ok: true, text: `Threads=${this.threads}\n` });
           else if (typeof command === 'string' && command.startsWith('go ')) {
             if (this.searching) this.overlap = true;
@@ -152,7 +153,7 @@ const { startServer } = require('./wasm_test_server.cjs');
     // Leave while the coach's second, parent-position search is still active.
     // Late output from it must not populate that parent or affect a later
     // verdict, even though the visible child position was already cached.
-    await page.selectOption('#time', '1000');
+    await page.selectOption('#time', '1500');
     await waitForGos(4, 2);
     await page.click('#next');
     await emit(4, 'info depth 8 score cp 55 pv d2d4 d7d5');

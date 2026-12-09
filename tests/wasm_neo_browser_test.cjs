@@ -20,7 +20,7 @@ function installFakeWorker() {
       if (command === 'uci') answer('uciok');
       else if (command === 'isready') answer('readyok');
       else if (command === 'setoption name Save Settings') answer('info string Settings saved to /saved-profile.ini');
-      else if (command === 'setoption name Load Settings') answer(`info string Settings loaded from ${this.settingsFile || '/stockfish-setting.ini'}`);
+      else if (command === 'setoption name Load Settings') answer(`info string Settings loaded from ${this.settingsFile || '/stockfish-classic.ini'}`);
       else if (typeof command === 'string' && command.startsWith('setoption name Settings File value '))
         this.settingsFile = command.slice('setoption name Settings File value '.length);
       else if (command && command.type === 'read-file') answer({ type: 'file-result', requestId: command.requestId, ok: true, text: 'Threads=1\n' });
