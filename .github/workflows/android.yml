@@ -73,8 +73,13 @@ jobs:
       - name: Install the Capacitor modules
         run: npm install --no-audit --no-fund
 
+      # The third version of the action asks for the «tools» package, which
+      # Google no longer publishes; the fourth works and installs what the
+      # build needs.
       - name: Set up the Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Accept the licences
         run: |
