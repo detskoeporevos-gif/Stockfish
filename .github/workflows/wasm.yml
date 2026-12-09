@@ -104,7 +104,7 @@ jobs:
   # downloaded as the file itself.
   release:
     needs: wasm
-    if: github.ref != 'refs/heads/master'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

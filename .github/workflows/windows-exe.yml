@@ -81,7 +81,7 @@ jobs:
   # itself and not wrapped in a zip.
   release:
     needs: windows-x64
-    if: github.ref != 'refs/heads/master'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
