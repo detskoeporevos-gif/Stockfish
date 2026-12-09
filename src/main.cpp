@@ -1,6 +1,8 @@
 /*
   Stockfish, a UCI chess playing engine derived from Glaurung 2.1
-  Copyright (C) 2004-2026 The Stockfish developers (see AUTHORS file)
+  Copyright (C) 2004-2008 Tord Romstad (Glaurung author)
+  Copyright (C) 2008-2015 Marco Costalba, Joona Kiiski, Tord Romstad
+  Copyright (C) 2015-2020 Marco Costalba, Joona Kiiski, Gary Linscott, Tord Romstad
 
   Stockfish is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -17,45 +19,35 @@
 */
 
 #include <iostream>
-#include <memory>
-#include <utility>
 
-#include "attacks.h"
-#include "misc.h"
+#include "bitboard.h"
 #include "position.h"
-#include "tune.h"
+#include "search.h"
+#include "thread.h"
+#include "tt.h"
 #include "uci.h"
+#include "endgame.h"
+#include "syzygy/tbprobe.h"
 
-using namespace Stockfish;
-
-#ifdef UNIVERSAL_BINARY
-namespace Stockfish {
-
-int main(int argc, char* argv[]);  // silence 'no previous declaration'
-
-__attribute__((used)) // keep main alive
-#endif
-
-int main(int argc, char* argv[]) {
-    std::cout << engine_info() << std::endl;
-
-    Attacks::init();
-    Position::init();
-
-    auto cli = CommandLine(argc, argv);
-    auto uci = std::make_unique<UCIEngine>(std::move(cli));
-
-    Tune::init(uci->engine_options());
-
-    uci->loop();
-
-    return 0;
+namespace PSQT {
+  void init();
 }
 
-#ifdef UNIVERSAL_BINARY
-}  // namespace Stockfish
+int main(int argc, char* argv[]) {
 
-    #ifdef UNIVERSAL_NEEDS_MAIN_SHIM
-int main(int argc, char* argv[]) { return Stockfish::main(argc, argv); }
-    #endif
-#endif
+  std::cout << engine_info() << std::endl;
+
+  UCI::init(Options);
+  PSQT::init();
+  Bitboards::init();
+  Position::init();
+  Bitbases::init();
+  Endgames::init();
+  Threads.set(Options["Threads"]);
+  Search::clear(); // After threads are up
+
+  UCI::loop(argc, argv);
+
+  Threads.set(0);
+  return 0;
+}

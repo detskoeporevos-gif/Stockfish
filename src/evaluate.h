@@ -1,6 +1,8 @@
 /*
   Stockfish, a UCI chess playing engine derived from Glaurung 2.1
-  Copyright (C) 2004-2026 The Stockfish developers (see AUTHORS file)
+  Copyright (C) 2004-2008 Tord Romstad (Glaurung author)
+  Copyright (C) 2008-2015 Marco Costalba, Joona Kiiski, Tord Romstad
+  Copyright (C) 2015-2020 Marco Costalba, Joona Kiiski, Gary Linscott, Tord Romstad
 
   Stockfish is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -21,35 +23,23 @@
 
 #include <string>
 
+#include "engine_settings.h"
 #include "types.h"
-
-namespace Stockfish {
 
 class Position;
 
 namespace Eval {
 
-// The default net name MUST follow the format nn-[SHA256 first 12 digits].nnue
-// for the build process (profile-build and fishtest) to work. Do not change the
-// name of the macro or the location where this macro is defined, as it is used
-// in the Makefile/Fishtest.
-#define EvalFileDefaultName "nn-d1ee674a62ca.nnue"
-
-namespace NNUE {
-class Network;
-struct AccumulatorCaches;
-class AccumulatorStack;
+inline Value tempo(int gamePly, const EngineSettings& settings) {
+  return Value(gamePly < settings.openingPlies ? settings.openingTempo : settings.normalTempo);
 }
 
-std::string trace(Position& pos, const Eval::NNUE::Network& network);
+// Convenience for callers and tests using the original defaults.
+inline Value tempo(int gamePly) { return tempo(gamePly, EngineSettings()); }
 
-Value evaluate(const NNUE::Network&           network,
-               const Position&                pos,
-               Eval::NNUE::AccumulatorStack&  accumulators,
-               Eval::NNUE::AccumulatorCaches& caches,
-               int                            optimism);
-}  // namespace Eval
+std::string trace(const Position& pos);
 
-}  // namespace Stockfish
+Value evaluate(const Position& pos);
+}
 
-#endif  // #ifndef EVALUATE_H_INCLUDED
+#endif // #ifndef EVALUATE_H_INCLUDED

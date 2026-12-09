@@ -1,0 +1,1227 @@
+{
+  "utc": "2026-11-29T17:47:16.060773+00:00",
+  "engine_sha256": "62b37ede8a0125f57a135556d2d1cd908a72bdb5fb3e1cb4c2b6bb76dd9dc83d",
+  "epd_sha256": "8d51741f4f47709f5c269954a57d2f9493ba8550091475b7f21946eb3cdc38cf",
+  "python_chess": "1.11.2",
+  "valid_epd_positions": 300,
+  "seed": 20261129,
+  "movetime_ms": 150,
+  "synthetic_fullmove": 10,
+  "multipv": 4,
+  "hash_mb": 16,
+  "threads": 1,
+  "contempt": 24,
+  "summary": {
+    "normal_solved": 74,
+    "super_solved": 72,
+    "only_normal": 3,
+    "only_super": 1,
+    "normal_median_depth": 7.0,
+    "super_median_depth": 8.0,
+    "depth_higher": 29,
+    "depth_equal": 44,
+    "depth_lower": 7
+  },
+  "results": [
+    {
+      "id": "WAC.012",
+      "super": {
+        "move": "g4f3",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 709382
+      },
+      "normal": {
+        "move": "g4f3",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 585347
+      }
+    },
+    {
+      "id": "WAC.218",
+      "super": {
+        "move": "g5h6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 434437
+      },
+      "normal": {
+        "move": "g5h6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 442624
+      }
+    },
+    {
+      "id": "WAC.152",
+      "normal": {
+        "move": "c3e4",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 344207
+      },
+      "super": {
+        "move": "c3e4",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 479776
+      }
+    },
+    {
+      "id": "WAC.081",
+      "normal": {
+        "move": "e7d6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 250185
+      },
+      "super": {
+        "move": "e7d6",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 389700
+      }
+    },
+    {
+      "id": "WAC.024",
+      "normal": {
+        "move": "g7d4",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 188640
+      },
+      "super": {
+        "move": "g7d4",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 440840
+      }
+    },
+    {
+      "id": "WAC.203",
+      "normal": {
+        "move": "g5h6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 300574
+      },
+      "super": {
+        "move": "g5h6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 222796
+      }
+    },
+    {
+      "id": "WAC.157",
+      "normal": {
+        "move": "d5e7",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 503799
+      },
+      "super": {
+        "move": "h3g4",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 237042
+      }
+    },
+    {
+      "id": "WAC.082",
+      "super": {
+        "move": "e4h7",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 126015
+      },
+      "normal": {
+        "move": "e4h7",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 189710
+      }
+    },
+    {
+      "id": "WAC.100",
+      "super": {
+        "move": "a4b3",
+        "solved": true,
+        "depth": 16,
+        "nodes_at_iteration": 388582
+      },
+      "normal": {
+        "move": "d2e3",
+        "solved": true,
+        "depth": 16,
+        "nodes_at_iteration": 401989
+      }
+    },
+    {
+      "id": "WAC.014",
+      "normal": {
+        "move": "h3h7",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 213527
+      },
+      "super": {
+        "move": "h3h7",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 194196
+      }
+    },
+    {
+      "id": "WAC.041",
+      "normal": {
+        "move": "b5a5",
+        "solved": true,
+        "depth": 14,
+        "nodes_at_iteration": 386668
+      },
+      "super": {
+        "move": "b5a5",
+        "solved": true,
+        "depth": 15,
+        "nodes_at_iteration": 427459
+      }
+    },
+    {
+      "id": "WAC.248",
+      "super": {
+        "move": "d6b6",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 488896
+      },
+      "normal": {
+        "move": "d6c5",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 189101
+      }
+    },
+    {
+      "id": "WAC.075",
+      "normal": {
+        "move": "d7d6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 553648
+      },
+      "super": {
+        "move": "d7d6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 517996
+      }
+    },
+    {
+      "id": "WAC.028",
+      "super": {
+        "move": "b4e1",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 497484
+      },
+      "normal": {
+        "move": "b4e1",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 229999
+      }
+    },
+    {
+      "id": "WAC.123",
+      "normal": {
+        "move": "b7d5",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 234004
+      },
+      "super": {
+        "move": "b7d5",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 222960
+      }
+    },
+    {
+      "id": "WAC.194",
+      "normal": {
+        "move": "f5h6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 452045
+      },
+      "super": {
+        "move": "f5h6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 397542
+      }
+    },
+    {
+      "id": "WAC.272",
+      "super": {
+        "move": "g2g3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 470305
+      },
+      "normal": {
+        "move": "g2g3",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 260664
+      }
+    },
+    {
+      "id": "WAC.264",
+      "normal": {
+        "move": "a8b8",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 188969
+      },
+      "super": {
+        "move": "a8b8",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 170524
+      }
+    },
+    {
+      "id": "WAC.045",
+      "normal": {
+        "move": "f1a1",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 369211
+      },
+      "super": {
+        "move": "f1a1",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 482321
+      }
+    },
+    {
+      "id": "WAC.003",
+      "super": {
+        "move": "e3g3",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 284616
+      },
+      "normal": {
+        "move": "e3g3",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 376087
+      }
+    },
+    {
+      "id": "WAC.289",
+      "super": {
+        "move": "e6e5",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 403490
+      },
+      "normal": {
+        "move": "e6e5",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 486362
+      }
+    },
+    {
+      "id": "WAC.124",
+      "super": {
+        "move": "g4g3",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 440253
+      },
+      "normal": {
+        "move": "g4g3",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 258701
+      }
+    },
+    {
+      "id": "WAC.226",
+      "super": {
+        "move": "e5f7",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 97671
+      },
+      "normal": {
+        "move": "e5f7",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 475846
+      }
+    },
+    {
+      "id": "WAC.004",
+      "normal": {
+        "move": "h6h7",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 179050
+      },
+      "super": {
+        "move": "h6h7",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 416097
+      }
+    },
+    {
+      "id": "WAC.122",
+      "super": {
+        "move": "d1f1",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 376333
+      },
+      "normal": {
+        "move": "d1f1",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 248018
+      }
+    },
+    {
+      "id": "WAC.252",
+      "super": {
+        "move": "e8e2",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 398393
+      },
+      "normal": {
+        "move": "e8e2",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 314790
+      }
+    },
+    {
+      "id": "WAC.201",
+      "super": {
+        "move": "a1a7",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 479602
+      },
+      "normal": {
+        "move": "a1a7",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 319912
+      }
+    },
+    {
+      "id": "WAC.030",
+      "normal": {
+        "move": "e4d6",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 247433
+      },
+      "super": {
+        "move": "e4d6",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 223045
+      }
+    },
+    {
+      "id": "WAC.290",
+      "super": {
+        "move": "f4e2",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 588817
+      },
+      "normal": {
+        "move": "f4e2",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 589742
+      }
+    },
+    {
+      "id": "WAC.224",
+      "super": {
+        "move": "d6h6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 554995
+      },
+      "normal": {
+        "move": "d6h6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 325409
+      }
+    },
+    {
+      "id": "WAC.257",
+      "normal": {
+        "move": "d1d4",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 407628
+      },
+      "super": {
+        "move": "d1d4",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 327006
+      }
+    },
+    {
+      "id": "WAC.001",
+      "normal": {
+        "move": "g3g6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 372975
+      },
+      "super": {
+        "move": "g3g6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 344003
+      }
+    },
+    {
+      "id": "WAC.282",
+      "normal": {
+        "move": "h1h8",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 321334
+      },
+      "super": {
+        "move": "h1h8",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 321992
+      }
+    },
+    {
+      "id": "WAC.150",
+      "normal": {
+        "move": "e4e3",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 340829
+      },
+      "super": {
+        "move": "e4e3",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 284328
+      }
+    },
+    {
+      "id": "WAC.292",
+      "super": {
+        "move": "d5d6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 224831
+      },
+      "normal": {
+        "move": "d5d6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 287596
+      }
+    },
+    {
+      "id": "WAC.009",
+      "normal": {
+        "move": "d6h2",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 267026
+      },
+      "super": {
+        "move": "d6h2",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 244928
+      }
+    },
+    {
+      "id": "WAC.112",
+      "normal": {
+        "move": "e1e6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 286707
+      },
+      "super": {
+        "move": "e1e6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 286408
+      }
+    },
+    {
+      "id": "WAC.300",
+      "super": {
+        "move": "g5g6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 527755
+      },
+      "normal": {
+        "move": "g5g6",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 215608
+      }
+    },
+    {
+      "id": "WAC.022",
+      "super": {
+        "move": "c4a2",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 218176
+      },
+      "normal": {
+        "move": "d1h5",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 304915
+      }
+    },
+    {
+      "id": "WAC.178",
+      "super": {
+        "move": "e4h7",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 275969
+      },
+      "normal": {
+        "move": "e4h7",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 330748
+      }
+    },
+    {
+      "id": "WAC.243",
+      "super": {
+        "move": "f2g2",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 172644
+      },
+      "normal": {
+        "move": "f2g2",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 196063
+      }
+    },
+    {
+      "id": "WAC.223",
+      "normal": {
+        "move": "c3e4",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 290194
+      },
+      "super": {
+        "move": "c3e4",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 257498
+      }
+    },
+    {
+      "id": "WAC.113",
+      "super": {
+        "move": "d8f6",
+        "solved": true,
+        "depth": 10,
+        "nodes_at_iteration": 521787
+      },
+      "normal": {
+        "move": "d8f6",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 475237
+      }
+    },
+    {
+      "id": "WAC.020",
+      "normal": {
+        "move": "d7b5",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 523122
+      },
+      "super": {
+        "move": "d7b5",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 554129
+      }
+    },
+    {
+      "id": "WAC.013",
+      "normal": {
+        "move": "f1f8",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 337047
+      },
+      "super": {
+        "move": "f1f8",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 261638
+      }
+    },
+    {
+      "id": "WAC.259",
+      "super": {
+        "move": "d1h5",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 637023
+      },
+      "normal": {
+        "move": "d1h5",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 371110
+      }
+    },
+    {
+      "id": "WAC.221",
+      "super": {
+        "move": "g3h5",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 456061
+      },
+      "normal": {
+        "move": "d1d8",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 259054
+      }
+    },
+    {
+      "id": "WAC.172",
+      "super": {
+        "move": "e5e1",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 381990
+      },
+      "normal": {
+        "move": "e5e1",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 471842
+      }
+    },
+    {
+      "id": "WAC.048",
+      "normal": {
+        "move": "b8b4",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 289555
+      },
+      "super": {
+        "move": "b8b4",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 200449
+      }
+    },
+    {
+      "id": "WAC.143",
+      "normal": {
+        "move": "g6h6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 330595
+      },
+      "super": {
+        "move": "g6h6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 451847
+      }
+    },
+    {
+      "id": "WAC.144",
+      "super": {
+        "move": "d4d3",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 245383
+      },
+      "normal": {
+        "move": "d4d3",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 308749
+      }
+    },
+    {
+      "id": "WAC.142",
+      "super": {
+        "move": "e1e8",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 281813
+      },
+      "normal": {
+        "move": "e1e8",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 521060
+      }
+    },
+    {
+      "id": "WAC.007",
+      "normal": {
+        "move": "g4e3",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 279031
+      },
+      "super": {
+        "move": "g4e3",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 227107
+      }
+    },
+    {
+      "id": "WAC.025",
+      "super": {
+        "move": "g4h4",
+        "solved": true,
+        "depth": 10,
+        "nodes_at_iteration": 483456
+      },
+      "normal": {
+        "move": "g4h4",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 281075
+      }
+    },
+    {
+      "id": "WAC.140",
+      "super": {
+        "move": "c3c7",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 369799
+      },
+      "normal": {
+        "move": "c3c7",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 395989
+      }
+    },
+    {
+      "id": "WAC.170",
+      "normal": {
+        "move": "a2c4",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 535901
+      },
+      "super": {
+        "move": "a2c4",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 532140
+      }
+    },
+    {
+      "id": "WAC.070",
+      "super": {
+        "move": "b4a2",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 354512
+      },
+      "normal": {
+        "move": "b4a2",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 417947
+      }
+    },
+    {
+      "id": "WAC.111",
+      "normal": {
+        "move": "g1f1",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 472556
+      },
+      "super": {
+        "move": "g1f1",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 454308
+      }
+    },
+    {
+      "id": "WAC.010",
+      "super": {
+        "move": "h4h7",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 672352
+      },
+      "normal": {
+        "move": "h4h7",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 147588
+      }
+    },
+    {
+      "id": "WAC.284",
+      "normal": {
+        "move": "d4f5",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 552224
+      },
+      "super": {
+        "move": "d4f5",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 393038
+      }
+    },
+    {
+      "id": "WAC.232",
+      "normal": {
+        "move": "b8e8",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 459440
+      },
+      "super": {
+        "move": "b8e8",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 421007
+      }
+    },
+    {
+      "id": "WAC.164",
+      "normal": {
+        "move": "c2c4",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 374329
+      },
+      "super": {
+        "move": "c2c4",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 310452
+      }
+    },
+    {
+      "id": "WAC.253",
+      "super": {
+        "move": "e3e8",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 767440
+      },
+      "normal": {
+        "move": "e3e8",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 338926
+      }
+    },
+    {
+      "id": "WAC.093",
+      "super": {
+        "move": "c1h6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 221159
+      },
+      "normal": {
+        "move": "c1h6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 295671
+      }
+    },
+    {
+      "id": "WAC.108",
+      "super": {
+        "move": "c5e5",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 446006
+      },
+      "normal": {
+        "move": "c5e5",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 451902
+      }
+    },
+    {
+      "id": "WAC.238",
+      "normal": {
+        "move": "g2b7",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 347164
+      },
+      "super": {
+        "move": "g2b7",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 451103
+      }
+    },
+    {
+      "id": "WAC.115",
+      "normal": {
+        "move": "e8d6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 656807
+      },
+      "super": {
+        "move": "e8d6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 450423
+      }
+    },
+    {
+      "id": "WAC.102",
+      "normal": {
+        "move": "c8f8",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 556024
+      },
+      "super": {
+        "move": "c8f8",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 503953
+      }
+    },
+    {
+      "id": "WAC.156",
+      "normal": {
+        "move": "h3h6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 406163
+      },
+      "super": {
+        "move": "h3h6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 309063
+      }
+    },
+    {
+      "id": "WAC.063",
+      "super": {
+        "move": "e5f7",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 442368
+      },
+      "normal": {
+        "move": "e5f7",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 460677
+      }
+    },
+    {
+      "id": "WAC.216",
+      "normal": {
+        "move": "e5f7",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 239855
+      },
+      "super": {
+        "move": "e5f7",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 524877
+      }
+    },
+    {
+      "id": "WAC.130",
+      "super": {
+        "move": "g7h6",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 509952
+      },
+      "normal": {
+        "move": "g7h6",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 577041
+      }
+    },
+    {
+      "id": "WAC.107",
+      "super": {
+        "move": "d4b5",
+        "solved": true,
+        "depth": 10,
+        "nodes_at_iteration": 491630
+      },
+      "normal": {
+        "move": "d4b5",
+        "solved": true,
+        "depth": 10,
+        "nodes_at_iteration": 600453
+      }
+    },
+    {
+      "id": "WAC.092",
+      "super": {
+        "move": "f6d7",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 368138
+      },
+      "normal": {
+        "move": "f6d7",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 450788
+      }
+    },
+    {
+      "id": "WAC.181",
+      "super": {
+        "move": "f6g4",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 283862
+      },
+      "normal": {
+        "move": "f6g4",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 311976
+      }
+    },
+    {
+      "id": "WAC.019",
+      "normal": {
+        "move": "c5c6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 589661
+      },
+      "super": {
+        "move": "c5c6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 467956
+      }
+    },
+    {
+      "id": "WAC.235",
+      "super": {
+        "move": "e7f7",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 529851
+      },
+      "normal": {
+        "move": "e6e4",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 347290
+      }
+    },
+    {
+      "id": "WAC.287",
+      "super": {
+        "move": "f7c4",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 472857
+      },
+      "normal": {
+        "move": "f7c4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 555012
+      }
+    },
+    {
+      "id": "WAC.296",
+      "super": {
+        "move": "c6d5",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 429942
+      },
+      "normal": {
+        "move": "c6d5",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 210421
+      }
+    },
+    {
+      "id": "WAC.096",
+      "super": {
+        "move": "h4d8",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 515556
+      },
+      "normal": {
+        "move": "h4d8",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 268146
+      }
+    }
+  ]
+}

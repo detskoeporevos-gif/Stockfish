@@ -1,0 +1,19 @@
+{
+  "name": "lianalysis",
+  "version": "1.0.0",
+  "description": "LiAnalysis — разбор шахматных партий на устройстве: Stockfish 11, Agrofish, теория на русском и поиск партий по нику.",
+  "private": true,
+  "scripts": {
+    "build:web": "./tools/build_wasm.sh && python3 tools/package_wasm.py",
+    "sync:android": "node tools/sync_android.mjs",
+    "android:apk": "npm run build:web && npm run sync:android && cd android && ./gradlew assembleRelease",
+    "android:aab": "npm run build:web && npm run sync:android && cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.4.3",
+    "@capacitor/core": "7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.4.3"
+  }
+}

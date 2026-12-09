@@ -1,0 +1,138 @@
+name: Build WebAssembly browser prototype
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install Emscripten SDK 6.0.9
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.9
+          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.9
+
+      - name: Build modified engine and browser app
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          ./tools/build_wasm.sh
+
+      - name: Build native engine for parity check
+        run: make -C src -j2 build ARCH=x86-64
+
+      - name: Test UCI, PGN, profiles, threads and native parity
+        run: |
+          node tests/wasm_analysis_test.mjs
+          node tests/wasm_game_tree_test.mjs
+          node tests/wasm_engine_client_test.mjs
+          node tests/wasm_neo_adapter_test.mjs
+          node tests/wasm_neo_tree_test.mjs
+          node tests/wasm_neo_profile_test.mjs
+          node tests/wasm_neo_openings_test.mjs
+          node tests/wasm_liaccount_test.mjs
+          node tests/wasm_profiles_test.mjs
+          node tests/wasm_uci_test.cjs build/wasm src/stockfish
+
+      - name: Test the local explorer server
+        run: python3 tests/explorer_server_test.py
+
+      - name: Test real browser and local file operations
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wasm-browser-test" --no-save --no-audit --no-fund playwright-core@1.55.1
+          CHROME="$(command -v google-chrome || command -v chromium-browser || command -v chromium || true)"
+          if [ -z "$CHROME" ]; then echo 'Chromium/Chrome not found on runner' >&2; exit 1; fi
+          python3 tools/serve_wasm.py --host 127.0.0.1 --port 8080 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" BASE_URL=http://127.0.0.1:8080/ bash tests/run_wasm_browser_tests.sh
+
+      - name: Package application and source
+        run: |
+          python3 tools/package_wasm.py
+          cd artifact
+          sha256sum stockfish-11-tactical-wasm.zip > SHA256SUMS-wasm.txt
+
+      - name: Test packaged application
+        shell: bash
+        run: |
+          python3 -m zipfile -t artifact/stockfish-11-tactical-wasm.zip
+          python3 -m zipfile -e artifact/stockfish-11-tactical-wasm.zip "$RUNNER_TEMP/wasm-package"
+          CHROME="$(command -v google-chrome || command -v chromium-browser || command -v chromium || true)"
+          if [ -z "$CHROME" ]; then echo 'Chromium/Chrome not found on runner' >&2; exit 1; fi
+          python3 "$RUNNER_TEMP/wasm-package/serve_wasm.py" --host 127.0.0.1 --port 8081 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          PLAYWRIGHT_CORE="$RUNNER_TEMP/wasm-browser-test/node_modules/playwright-core" CHROMIUM_PATH="$CHROME" BASE_URL=http://127.0.0.1:8081/ bash tests/run_wasm_browser_tests.sh
+
+      - name: Upload WASM build
+        id: artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: stockfish-11-tactical-wasm
+          path: |
+            artifact/stockfish-11-tactical-wasm.zip
+            artifact/SHA256SUMS-wasm.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Add download link to summary
+        shell: bash
+        run: |
+          echo '[Download WebAssembly build](${{ steps.artifact.outputs.artifact-url }})' >> "$GITHUB_STEP_SUMMARY"
+          cat artifact/SHA256SUMS-wasm.txt >> "$GITHUB_STEP_SUMMARY"
+
+  # The archive of the browser build is put into a release, so it is
+  # downloaded as the file itself.
+  release:
+    needs: wasm
+    if: github.ref != 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: stockfish-11-tactical-wasm
+          path: package
+
+      - name: Make the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG: wasm-${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          cd package
+          ls -la
+          zip=$(find . -name 'stockfish-11-tactical-wasm.zip' | head -1)
+          sums=$(find . -name 'SHA256SUMS-wasm.txt' | head -1)
+          if [ -z "$zip" ]; then echo 'The archive is not in the package' >&2; exit 1; fi
+          echo "### Браузерная сборка $TAG" > notes.md
+          echo "" >> notes.md
+          echo "Распакуйте архив и откройте index.html через локальный сервер:" >> notes.md
+          echo "python3 serve_wasm.py --port 8080" >> notes.md
+          gh release create "$TAG" "$zip" ${sums:+"$sums"} \
+            --title "Браузерная сборка $TAG" --notes-file notes.md --target "$GITHUB_SHA" || \
+            gh release upload "$TAG" "$zip" ${sums:+"$sums"} --clobber || \
+            echo "The release could not be made from this event; the archive is in the artifacts." >> "$GITHUB_STEP_SUMMARY"
+          echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"

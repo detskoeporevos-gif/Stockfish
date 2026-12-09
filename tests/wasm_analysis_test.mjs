@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { parseGame, parsePosition, chessAt, positionCommand, parseUciInfo, toWhite, scoreText, advantageText,
+  formatVariation, positionFacts, continuationFact, compareSearches } from '../wasm/analysis.mjs';
+
+const sample = parseGame('[Event "Example"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0');
+assert.equal(sample.moves.length, 7);
+assert.equal(sample.moves[5].lan, 'g8f6');
+assert.equal(chessAt(sample, 7).isCheckmate(), true);
+assert.match(positionCommand(sample, 5), / moves e2e4 e7e5 d1h5 b8c6 f1c4$/);
+assert.match(positionFacts(sample, 6).join(' '), /Мат: победили белые/);
+assert.match(positionFacts(sample, 6).join(' '), /взяли пешку на f7/);
+assert.match(positionFacts(sample, 2).join(' '), /держит под ударом.*пешка f7/);
+assert.match(continuationFact(sample, 5, ['g8f6', 'h5f7']), /4\. Qxf7# ставит мат/);
+assert.equal(formatVariation(sample, 1, ['e7e5', 'g1f3', 'b8c6']), '1... e5 2. Nf3 Nc6');
+assert.equal(formatVariation(sample, 0, ['e2e4', 'e7e5', 'e2e4']), null);
+assert.equal(formatVariation(sample, 0, ['e2e4', 'xxx']), null);
+
+const ep = parseGame('1. e4 a6 2. e5 d5 3. exd6');
+assert.match(positionFacts(ep, 4).join(' '), /взяли пешку на проходе/);
+const castle = parseGame('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O');
+assert.match(positionFacts(castle, 6).join(' '), /Сделана рокировка/);
+const promotion = parseGame('[SetUp "1"]\n[FEN "7k/P7/8/8/8/8/8/7K w - - 0 1"]\n\n1. a8=Q+');
+assert.match(positionFacts(promotion, 0).join(' '), /Пешка превратилась в фигуру: ферзь/);
+assert.match(positionFacts(promotion, 0).join(' '), /королю чёрных объявлен шах/);
+const stalemate = parseGame('[SetUp "1"]\n[FEN "7k/5K2/8/6Q1/8/8/8/8 w - - 0 1"]\n\n1. Qg6');
+assert.match(positionFacts(stalemate, 0).join(' '), /Пат/);
+const repetition = parseGame('1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8');
+assert.equal(chessAt(repetition, 8).isThreefoldRepetition(), true);
+assert.match(positionFacts(repetition, 7).join(' '), /можно заявить/);
+assert.match(positionCommand(repetition, 7), / moves g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1$/);
+const fivefoldPgn = '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 5. Nf3 Nf6 6. Ng1 Ng8 7. Nf3 Nf6 8. Ng1 Ng8';
+const fivefold = parseGame(fivefoldPgn);
+assert.match(positionFacts(fivefold, 15).join(' '), /Пятикратное повторение.*автоматически/);
+assert.throws(() => parseGame(fivefoldPgn + ' 9. e4'), /после окончания партии/);
+const seventyFive = parseGame('[FEN "7k/8/8/8/8/8/8/KR6 w - - 149 75"]\n\n75. Rb2');
+assert.match(positionFacts(seventyFive, 0).join(' '), /75 ходов.*автоматически/);
+const commented = parseGame('1. e4 {comment} (1. d4 d5) e5 2. Nf3');
+assert.deepEqual(commented.moves.map(m => m.san), ['e4', 'e5', 'Nf3']);
+
+assert.throws(() => parseGame('1. e5'), /недопустимый ход|прочитать PGN/);
+assert.throws(() => parseGame('[Variant "Chess960"]\n\n1. e4'), /обычные шахматы/);
+assert.throws(() => parseGame('[FEN "4k3/8/8/8/8/8/8/4K3 w K - 0 1"]\n\n1. Kf2'), /рокировка/);
+assert.throws(() => parseGame('[FEN "4k3/4R3/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. Kf2'), /под шахом/);
+assert.throws(() => parseGame('[FEN "4k3/8/8/8/8/8/8/4K3 w - e6 0 1"]\n\n1. Kf2'), /на проходе/);
+assert.throws(() => parseGame('[FEN "4k3/8/8/8/8/8/8/4K3 w - - 0 999999999999"]\n\n1. Kf2'), /счётчики/);
+assert.throws(() => parseGame(''), /PGN/);
+const standalone = parsePosition('7k/8/8/8/8/8/7p/K7 b - - 0 42');
+assert.equal(standalone.moves.length, 0);
+assert.equal(chessAt(standalone, 0).turn(), 'b');
+assert.equal(standalone.positionKeys.length, 1);
+assert.throws(() => parsePosition('4k3/8/8/8/8/8/8/4K3 w K - 0 1'), /рокировка/);
+assert.throws(() => parsePosition('4k3/4R3/8/8/8/8/8/4K3 w - - 0 1'), /под шахом/);
+assert.throws(() => parsePosition('4k3/8/8/8/8/8/8/4K3 w - e6 0 1'), /на проходе/);
+assert.throws(() => parsePosition(''), /FEN/);
+assert.throws(() => parsePosition('8/'.repeat(300) + ' w - - 0 1'), /Слишком длинная FEN/);
+
+const line = 'info depth 11 seldepth 15 multipv 1 score cp -53 nodes 1000 time 21 pv e2e4 e7e5';
+assert.deepEqual(parseUciInfo(line), { score: { kind: 'cp', value: -53 }, depth: 11, pv: ['e2e4', 'e7e5'], nodes: 1000, time: 21 });
+assert.equal(parseUciInfo(line.replace('nodes', 'lowerbound nodes')), null);
+assert.equal(parseUciInfo(line.replace('multipv 1', 'multipv 2')), null);
+assert.deepEqual(parseUciInfo(line.replace('multipv 1', 'multipv 2'), true),
+  { score: { kind: 'cp', value: -53 }, depth: 11, pv: ['e2e4', 'e7e5'], nodes: 1000, time: 21, multipv: 2 });
+assert.equal(parseUciInfo(line.replace('multipv 1', 'multipv 0'), true), null);
+assert.equal(parseUciInfo(line.replace('multipv 1', 'multipv x'), true), null);
+assert.equal(parseUciInfo(line.replace('nodes', 'upperbound nodes'), true), null);
+assert.equal(parseUciInfo('info depth 3 score cp 20 pv 0000'), null);
+assert.deepEqual(toWhite({ kind: 'cp', value: 53 }, 'b'), { kind: 'cp', value: -53 });
+assert.deepEqual(toWhite({ kind: 'mate', value: -3 }, 'b'), { kind: 'mate', value: 3 });
+assert.equal(scoreText({ kind: 'cp', value: 0 }), '+0.00');
+assert.equal(scoreText({ kind: 'mate', value: -2 }), 'мат для чёрных через 2 хода');
+assert.match(advantageText({ kind: 'cp', value: -100 }), /чёрных/);
+const best = { bestmove: 'g1f3', score: { kind: 'cp', value: 100 } };
+assert.equal(compareSearches(best, { score: { kind: 'cp', value: -80 } }, 'a2a3').title, 'Серьёзная ошибка');
+assert.equal(compareSearches(best, { score: { kind: 'cp', value: 150 } }, 'a2a3').title, 'Оценка нестабильна');
+assert.equal(compareSearches(best, best, 'g1f3').title, 'Лучший найденный ход');
+assert.equal(compareSearches({ bestmove: 'a2a3', score: { kind: 'cp', value: 0 } }, { score: { kind: 'mate', value: -2 } }, 'a2a4').title, 'Допущен мат');
+assert.equal(compareSearches({ bestmove: 'a2a3', score: { kind: 'mate', value: 2 } }, { score: { kind: 'cp', value: 50 } }, 'a2a4').title, 'Матовая возможность');
+console.log('WASM analysis logic: passed');

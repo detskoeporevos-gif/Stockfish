@@ -1,0 +1,1227 @@
+{
+  "utc": "2026-11-29T17:48:20.933653+00:00",
+  "engine_sha256": "62b37ede8a0125f57a135556d2d1cd908a72bdb5fb3e1cb4c2b6bb76dd9dc83d",
+  "epd_sha256": "7e76db977de1262f1596b422f65be290919df1a848326ddf33d87bb146f15dda",
+  "python_chess": "1.11.2",
+  "valid_epd_positions": 200,
+  "seed": 7821,
+  "movetime_ms": 400,
+  "synthetic_fullmove": 10,
+  "multipv": 4,
+  "hash_mb": 16,
+  "threads": 1,
+  "contempt": 24,
+  "summary": {
+    "normal_solved": 8,
+    "super_solved": 14,
+    "only_normal": 1,
+    "only_super": 7,
+    "normal_median_depth": 7.0,
+    "super_median_depth": 8.0,
+    "depth_higher": 26,
+    "depth_equal": 42,
+    "depth_lower": 12
+  },
+  "results": [
+    {
+      "id": "arasan21.62",
+      "super": {
+        "move": "f6f7",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 767439
+      },
+      "normal": {
+        "move": "f5d4",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 719061
+      }
+    },
+    {
+      "id": "arasan21.190",
+      "normal": {
+        "move": "g4e3",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1566612
+      },
+      "super": {
+        "move": "g4e3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 770055
+      }
+    },
+    {
+      "id": "arasan21.72",
+      "super": {
+        "move": "f3d2",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 668212
+      },
+      "normal": {
+        "move": "d1c1",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 798624
+      }
+    },
+    {
+      "id": "arasan21.165",
+      "super": {
+        "move": "d3e2",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 750244
+      },
+      "normal": {
+        "move": "d3e2",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 491450
+      }
+    },
+    {
+      "id": "arasan21.131",
+      "super": {
+        "move": "a2b3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1022099
+      },
+      "normal": {
+        "move": "a2b3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 944745
+      }
+    },
+    {
+      "id": "arasan21.4",
+      "super": {
+        "move": "b3c2",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 844266
+      },
+      "normal": {
+        "move": "b3c2",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1020532
+      }
+    },
+    {
+      "id": "arasan21.170",
+      "normal": {
+        "move": "c1e1",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 620700
+      },
+      "super": {
+        "move": "d4f3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 355942
+      }
+    },
+    {
+      "id": "arasan21.106",
+      "normal": {
+        "move": "f5f6",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1092456
+      },
+      "super": {
+        "move": "f5f6",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 901705
+      }
+    },
+    {
+      "id": "arasan21.84",
+      "normal": {
+        "move": "f1b5",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 994542
+      },
+      "super": {
+        "move": "e3c1",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 421270
+      }
+    },
+    {
+      "id": "arasan21.103",
+      "super": {
+        "move": "e2d3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 577399
+      },
+      "normal": {
+        "move": "g3e4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 741933
+      }
+    },
+    {
+      "id": "arasan21.39",
+      "super": {
+        "move": "e7h4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1036894
+      },
+      "normal": {
+        "move": "e6c8",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1234287
+      }
+    },
+    {
+      "id": "arasan21.157",
+      "normal": {
+        "move": "f3d4",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 379856
+      },
+      "super": {
+        "move": "f3d4",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 348858
+      }
+    },
+    {
+      "id": "arasan21.132",
+      "super": {
+        "move": "g3h3",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1711023
+      },
+      "normal": {
+        "move": "e3d2",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1181557
+      }
+    },
+    {
+      "id": "arasan21.183",
+      "super": {
+        "move": "e1f2",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1264644
+      },
+      "normal": {
+        "move": "e1f2",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 656666
+      }
+    },
+    {
+      "id": "arasan21.154",
+      "super": {
+        "move": "e1a1",
+        "solved": false,
+        "depth": 11,
+        "nodes_at_iteration": 1112295
+      },
+      "normal": {
+        "move": "e1e2",
+        "solved": false,
+        "depth": 10,
+        "nodes_at_iteration": 942298
+      }
+    },
+    {
+      "id": "arasan21.184",
+      "super": {
+        "move": "c1f4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 986377
+      },
+      "normal": {
+        "move": "e4c3",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 351839
+      }
+    },
+    {
+      "id": "arasan21.134",
+      "normal": {
+        "move": "d4e3",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 584807
+      },
+      "super": {
+        "move": "d4e3",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 638287
+      }
+    },
+    {
+      "id": "arasan21.18",
+      "normal": {
+        "move": "f6e7",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 421469
+      },
+      "super": {
+        "move": "f6e7",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 398116
+      }
+    },
+    {
+      "id": "arasan21.29",
+      "normal": {
+        "move": "b5c5",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 487779
+      },
+      "super": {
+        "move": "e3d4",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 1041806
+      }
+    },
+    {
+      "id": "arasan21.142",
+      "super": {
+        "move": "e6e7",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 433383
+      },
+      "normal": {
+        "move": "e6e7",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 718050
+      }
+    },
+    {
+      "id": "arasan21.47",
+      "super": {
+        "move": "e4f6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 723823
+      },
+      "normal": {
+        "move": "e4f6",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 878029
+      }
+    },
+    {
+      "id": "arasan21.105",
+      "super": {
+        "move": "d1f1",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1552893
+      },
+      "normal": {
+        "move": "d4c6",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1377986
+      }
+    },
+    {
+      "id": "arasan21.77",
+      "super": {
+        "move": "c3e4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1125742
+      },
+      "normal": {
+        "move": "c3e4",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 392835
+      }
+    },
+    {
+      "id": "arasan21.85",
+      "super": {
+        "move": "d3g6",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 954821
+      },
+      "normal": {
+        "move": "d3g6",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 1031440
+      }
+    },
+    {
+      "id": "arasan21.108",
+      "normal": {
+        "move": "c4d5",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 718837
+      },
+      "super": {
+        "move": "c4d5",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 603232
+      }
+    },
+    {
+      "id": "arasan21.123",
+      "normal": {
+        "move": "a6e2",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1417772
+      },
+      "super": {
+        "move": "a6e2",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1243281
+      }
+    },
+    {
+      "id": "arasan21.113",
+      "super": {
+        "move": "d2g5",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 922714
+      },
+      "normal": {
+        "move": "d2g5",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 738782
+      }
+    },
+    {
+      "id": "arasan21.7",
+      "super": {
+        "move": "d1a4",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 669977
+      },
+      "normal": {
+        "move": "c7f4",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1471782
+      }
+    },
+    {
+      "id": "arasan21.95",
+      "normal": {
+        "move": "c3e2",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 941046
+      },
+      "super": {
+        "move": "c3e2",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 882952
+      }
+    },
+    {
+      "id": "arasan21.118",
+      "super": {
+        "move": "h4h6",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 720368
+      },
+      "normal": {
+        "move": "b3d4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 864265
+      }
+    },
+    {
+      "id": "arasan21.172",
+      "super": {
+        "move": "d6c5",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1472113
+      },
+      "normal": {
+        "move": "d6c5",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1025200
+      }
+    },
+    {
+      "id": "arasan21.177",
+      "super": {
+        "move": "g5f4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1249852
+      },
+      "normal": {
+        "move": "g5f4",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 595036
+      }
+    },
+    {
+      "id": "arasan21.171",
+      "super": {
+        "move": "e6d6",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 1759097
+      },
+      "normal": {
+        "move": "e3d3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 792881
+      }
+    },
+    {
+      "id": "arasan21.192",
+      "normal": {
+        "move": "d6d8",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1045997
+      },
+      "super": {
+        "move": "d6d8",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 987859
+      }
+    },
+    {
+      "id": "arasan21.101",
+      "super": {
+        "move": "g4f6",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1191186
+      },
+      "normal": {
+        "move": "g4f6",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1264481
+      }
+    },
+    {
+      "id": "arasan21.130",
+      "super": {
+        "move": "e2e1",
+        "solved": false,
+        "depth": 13,
+        "nodes_at_iteration": 1354848
+      },
+      "normal": {
+        "move": "e2e3",
+        "solved": false,
+        "depth": 12,
+        "nodes_at_iteration": 1410143
+      }
+    },
+    {
+      "id": "arasan21.116",
+      "normal": {
+        "move": "h4g5",
+        "solved": false,
+        "depth": 12,
+        "nodes_at_iteration": 1407568
+      },
+      "super": {
+        "move": "h4g5",
+        "solved": false,
+        "depth": 12,
+        "nodes_at_iteration": 1259579
+      }
+    },
+    {
+      "id": "arasan21.140",
+      "super": {
+        "move": "f6h5",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 691548
+      },
+      "normal": {
+        "move": "f6h5",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 511321
+      }
+    },
+    {
+      "id": "arasan21.141",
+      "super": {
+        "move": "d5g2",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 759554
+      },
+      "normal": {
+        "move": "d5g2",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 831665
+      }
+    },
+    {
+      "id": "arasan21.161",
+      "super": {
+        "move": "g5e4",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 937127
+      },
+      "normal": {
+        "move": "g5e4",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1158536
+      }
+    },
+    {
+      "id": "arasan21.151",
+      "super": {
+        "move": "c3c4",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 867029
+      },
+      "normal": {
+        "move": "f3g5",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1158465
+      }
+    },
+    {
+      "id": "arasan21.8",
+      "super": {
+        "move": "h6h5",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 631534
+      },
+      "normal": {
+        "move": "h6h5",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 645159
+      }
+    },
+    {
+      "id": "arasan21.175",
+      "super": {
+        "move": "b5d6",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1268997
+      },
+      "normal": {
+        "move": "f3g2",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 632915
+      }
+    },
+    {
+      "id": "arasan21.160",
+      "normal": {
+        "move": "f8e8",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 879857
+      },
+      "super": {
+        "move": "b7c8",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 715526
+      }
+    },
+    {
+      "id": "arasan21.32",
+      "normal": {
+        "move": "h8h3",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 505701
+      },
+      "super": {
+        "move": "h8h3",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1473578
+      }
+    },
+    {
+      "id": "arasan21.65",
+      "super": {
+        "move": "g5f4",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 1547497
+      },
+      "normal": {
+        "move": "g5f4",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 1466912
+      }
+    },
+    {
+      "id": "arasan21.64",
+      "super": {
+        "move": "g5f6",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 878214
+      },
+      "normal": {
+        "move": "g5f6",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1396297
+      }
+    },
+    {
+      "id": "arasan21.176",
+      "super": {
+        "move": "g8f8",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1306124
+      },
+      "normal": {
+        "move": "g8f8",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1141013
+      }
+    },
+    {
+      "id": "arasan21.117",
+      "normal": {
+        "move": "b7c6",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1350617
+      },
+      "super": {
+        "move": "c7a5",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1141875
+      }
+    },
+    {
+      "id": "arasan21.152",
+      "super": {
+        "move": "g5h7",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 338275
+      },
+      "normal": {
+        "move": "g5h7",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1375306
+      }
+    },
+    {
+      "id": "arasan21.58",
+      "super": {
+        "move": "c1a1",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1614136
+      },
+      "normal": {
+        "move": "c1a1",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 932020
+      }
+    },
+    {
+      "id": "arasan21.5",
+      "super": {
+        "move": "e2h5",
+        "solved": true,
+        "depth": 10,
+        "nodes_at_iteration": 1319105
+      },
+      "normal": {
+        "move": "f5h7",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1375708
+      }
+    },
+    {
+      "id": "arasan21.1",
+      "normal": {
+        "move": "e4a8",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1167148
+      },
+      "super": {
+        "move": "e4a8",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 995526
+      }
+    },
+    {
+      "id": "arasan21.128",
+      "normal": {
+        "move": "h4f2",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 1083283
+      },
+      "super": {
+        "move": "h4f2",
+        "solved": true,
+        "depth": 10,
+        "nodes_at_iteration": 1445146
+      }
+    },
+    {
+      "id": "arasan21.125",
+      "super": {
+        "move": "c8b8",
+        "solved": true,
+        "depth": 9,
+        "nodes_at_iteration": 1605100
+      },
+      "normal": {
+        "move": "c8b8",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 1327480
+      }
+    },
+    {
+      "id": "arasan21.13",
+      "normal": {
+        "move": "a5a4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 568054
+      },
+      "super": {
+        "move": "g8h7",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 829187
+      }
+    },
+    {
+      "id": "arasan21.122",
+      "normal": {
+        "move": "f6h6",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 980346
+      },
+      "super": {
+        "move": "f6h6",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 750571
+      }
+    },
+    {
+      "id": "arasan21.129",
+      "super": {
+        "move": "c4b5",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1011883
+      },
+      "normal": {
+        "move": "c4b5",
+        "solved": false,
+        "depth": 10,
+        "nodes_at_iteration": 1128640
+      }
+    },
+    {
+      "id": "arasan21.17",
+      "super": {
+        "move": "g4h6",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 492170
+      },
+      "normal": {
+        "move": "g4h6",
+        "solved": true,
+        "depth": 6,
+        "nodes_at_iteration": 570380
+      }
+    },
+    {
+      "id": "arasan21.35",
+      "super": {
+        "move": "d5b3",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1135007
+      },
+      "normal": {
+        "move": "d5b3",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1123080
+      }
+    },
+    {
+      "id": "arasan21.148",
+      "normal": {
+        "move": "c7c6",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 641535
+      },
+      "super": {
+        "move": "c7c6",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 516039
+      }
+    },
+    {
+      "id": "arasan21.92",
+      "super": {
+        "move": "a2a3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 913038
+      },
+      "normal": {
+        "move": "a2a3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 944315
+      }
+    },
+    {
+      "id": "arasan21.146",
+      "super": {
+        "move": "c2c4",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1267335
+      },
+      "normal": {
+        "move": "a1b1",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 274882
+      }
+    },
+    {
+      "id": "arasan21.57",
+      "normal": {
+        "move": "e2g2",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 1123207
+      },
+      "super": {
+        "move": "e2g2",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 876318
+      }
+    },
+    {
+      "id": "arasan21.69",
+      "super": {
+        "move": "d5f6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 510938
+      },
+      "normal": {
+        "move": "d1d3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 648352
+      }
+    },
+    {
+      "id": "arasan21.90",
+      "normal": {
+        "move": "c5a7",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1119657
+      },
+      "super": {
+        "move": "c8h8",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1109020
+      }
+    },
+    {
+      "id": "arasan21.188",
+      "normal": {
+        "move": "d4f3",
+        "solved": false,
+        "depth": 10,
+        "nodes_at_iteration": 693286
+      },
+      "super": {
+        "move": "d4f3",
+        "solved": false,
+        "depth": 12,
+        "nodes_at_iteration": 1060477
+      }
+    },
+    {
+      "id": "arasan21.11",
+      "super": {
+        "move": "a5a4",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 548797
+      },
+      "normal": {
+        "move": "e8a4",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 625738
+      }
+    },
+    {
+      "id": "arasan21.76",
+      "super": {
+        "move": "g8h8",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1095754
+      },
+      "normal": {
+        "move": "g8h8",
+        "solved": false,
+        "depth": 10,
+        "nodes_at_iteration": 1332804
+      }
+    },
+    {
+      "id": "arasan21.187",
+      "super": {
+        "move": "e6e4",
+        "solved": false,
+        "depth": 14,
+        "nodes_at_iteration": 1364489
+      },
+      "normal": {
+        "move": "e6e4",
+        "solved": false,
+        "depth": 14,
+        "nodes_at_iteration": 1472044
+      }
+    },
+    {
+      "id": "arasan21.94",
+      "normal": {
+        "move": "e2h5",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 944734
+      },
+      "super": {
+        "move": "e2h5",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 321223
+      }
+    },
+    {
+      "id": "arasan21.96",
+      "super": {
+        "move": "f1h1",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 483827
+      },
+      "normal": {
+        "move": "f1h1",
+        "solved": false,
+        "depth": 6,
+        "nodes_at_iteration": 568729
+      }
+    },
+    {
+      "id": "arasan21.10",
+      "super": {
+        "move": "g6e4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1059952
+      },
+      "normal": {
+        "move": "g6e4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 1135138
+      }
+    },
+    {
+      "id": "arasan21.163",
+      "normal": {
+        "move": "b2b1",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1396600
+      },
+      "super": {
+        "move": "b2c2",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1057657
+      }
+    },
+    {
+      "id": "arasan21.112",
+      "super": {
+        "move": "g2g4",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 896117
+      },
+      "normal": {
+        "move": "g2g4",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 510477
+      }
+    },
+    {
+      "id": "arasan21.37",
+      "normal": {
+        "move": "e3a3",
+        "solved": false,
+        "depth": 7,
+        "nodes_at_iteration": 912718
+      },
+      "super": {
+        "move": "g4g3",
+        "solved": true,
+        "depth": 8,
+        "nodes_at_iteration": 1060330
+      }
+    },
+    {
+      "id": "arasan21.3",
+      "normal": {
+        "move": "g5h4",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1367844
+      },
+      "super": {
+        "move": "e2f3",
+        "solved": false,
+        "depth": 9,
+        "nodes_at_iteration": 1267746
+      }
+    },
+    {
+      "id": "arasan21.182",
+      "super": {
+        "move": "e3h6",
+        "solved": true,
+        "depth": 7,
+        "nodes_at_iteration": 632229
+      },
+      "normal": {
+        "move": "f3d4",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1280670
+      }
+    },
+    {
+      "id": "arasan21.107",
+      "super": {
+        "move": "h5h4",
+        "solved": false,
+        "depth": 10,
+        "nodes_at_iteration": 1099496
+      },
+      "normal": {
+        "move": "h5h4",
+        "solved": false,
+        "depth": 10,
+        "nodes_at_iteration": 1151738
+      }
+    },
+    {
+      "id": "arasan21.153",
+      "super": {
+        "move": "c3b3",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1377760
+      },
+      "normal": {
+        "move": "c3b3",
+        "solved": false,
+        "depth": 8,
+        "nodes_at_iteration": 1414762
+      }
+    }
+  ]
+}

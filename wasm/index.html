@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111116">
+  <title>LiAnalysis — разбор партии</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="vendor/chessground/assets/chessground.base.css">
+  <link rel="stylesheet" href="vendor/chessground/assets/chessground.brown.css">
+  <link rel="stylesheet" href="vendor/chessground/assets/chessground.cburnett.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="neo.css">
+  <link rel="stylesheet" href="android.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="Stockfish Tactical — в начало"><span class="brand-mark" aria-hidden="true">♞</span><span>stockfish <b>tactical</b></span></a>
+      <nav class="topnav" aria-label="Разделы"><a class="active" href="#top">Анализ</a><a href="#about">О проекте</a></nav>
+      <div class="local-badge"><span aria-hidden="true"></span> Локальный анализ</div>
+    </div>
+  </header>
+
+  <main class="app-shell" id="top">
+    <div class="workspace">
+      <aside class="context-panel" aria-label="О режиме анализа">
+        <div class="mode-heading"><span aria-hidden="true">♛</span> Обычные шахматы</div>
+        <div class="context-copy">
+          <span class="context-kicker">ДОСКА АНАЛИЗА</span>
+          <h1>Анализ партии</h1>
+          <p>Исследуйте позицию, делайте ходы и проверяйте варианты вместе с движком.</p>
+          <div class="context-rule"></div>
+          <p>Расчёт выполняется на вашем устройстве. Партия не отправляется в интернет.</p>
+          <div class="keyboard-hint"><span>← →</span> Переход по ходам<br><span>F</span> Повернуть доску<br><span>L</span> Включить / выключить движок</div>
+        </div>
+      </aside>
+
+      <section class="board-column" id="board-column" aria-label="Шахматная доска">
+        <div class="player-row player-black"><span class="player-piece" aria-hidden="true">●</span><strong id="black-player">Чёрные</strong></div>
+        <div class="board-stack">
+          <div id="board" class="chessboard cg-wrap" role="group" aria-label="Шахматная доска" aria-describedby="board-help"></div>
+          <div class="eval-bar" id="eval-bar" role="img" aria-label="Оценка пока недоступна"><div class="eval-white" id="eval-white"></div><span class="eval-label" id="eval-label">—</span></div>
+        </div>
+        <div class="player-row player-white"><span class="player-piece" aria-hidden="true">○</span><strong id="white-player">Белые</strong></div>
+        <div class="board-caption"><strong id="position-title">Начальная позиция</strong><span aria-hidden="true">·</span><span id="turn-label">Ход белых</span></div>
+        <p class="board-help" id="board-help">Ходите мышью или касанием. Правой кнопкой можно рисовать стрелки и круги.</p>
+      </section>
+
+      <aside class="side-column" aria-label="Анализ движка и ходы">
+        <div class="analysis-main">
+          <section class="engine-panel" aria-label="Оценка движка">
+            <div class="engine-heading" id="engine-heading">
+              <label class="engine-switch" title="Автоматический анализ (L)"><input id="auto-analysis" type="checkbox" role="switch" aria-label="Автоматический анализ" checked><span aria-hidden="true"></span></label>
+              <strong class="engine-score" id="engine-score">—</strong>
+              <div class="engine-identity"><strong>Stockfish 11 Tactical</strong><span id="engine-depth">Запуск локального анализа…</span></div>
+              <button class="engine-settings" id="settings-toggle" type="button" aria-label="Настройки анализа" title="Настройки анализа">⚙</button>
+            </div>
+            <div class="engine-variation">
+              <strong id="engine-pv-score">—</strong>
+              <span class="sr-only" id="engine-line-label">Лучший найденный вариант</span>
+              <button class="engine-line" id="engine-line" type="button" disabled>Расчёт начинается…</button>
+            </div>
+          </section>
+          <section class="review-workspace" aria-label="Разбор с тренером">
+            <div class="review-tabs" role="tablist" aria-label="Режим панели">
+              <button type="button" role="tab" id="tab-summary" aria-selected="false" aria-controls="review-summary" data-short="Обзор"><span>Обзор</span></button>
+              <button type="button" role="tab" id="tab-review" aria-selected="true" aria-controls="review-content" data-short="Разбор"><span>Разбор</span></button>
+              <button type="button" role="tab" id="tab-openings" aria-selected="false" aria-controls="openings-panel" data-short="Дебют"><span>Дебют</span></button>
+              <button type="button" role="tab" id="tab-practice" aria-selected="false" aria-controls="practice-panel" data-short="Задачи"><span>Практика</span></button>
+              <button type="button" role="tab" id="tab-explorer" aria-selected="false" aria-controls="explorer-panel" data-short="Оценки"><span>Эксплорер</span></button>
+              <button type="button" role="tab" id="tab-games" aria-selected="false" aria-controls="games-panel" data-short="Партии"><span>Партии</span></button>
+              <button type="button" role="tab" id="tab-moves" aria-selected="false" aria-controls="moves-panel" data-short="Ходы"><span>Ходы</span></button>
+            </div>
+            <div id="review-summary" class="review-summary" role="tabpanel" aria-labelledby="tab-summary" hidden></div>
+            <div id="openings-panel" class="openings-panel" role="tabpanel" aria-labelledby="tab-openings" hidden></div>
+            <div id="practice-panel" class="practice-panel" role="tabpanel" aria-labelledby="tab-practice" hidden></div>
+            <div id="explorer-panel" class="explorer-panel" role="tabpanel" aria-labelledby="tab-explorer" hidden>
+              <div class="explorer-head">
+                <label class="explorer-field">
+                  <span>Сервер оценок</span>
+                  <input type="url" id="explorer-url" placeholder="http://127.0.0.1:8080" spellcheck="false">
+                </label>
+                <button type="button" id="explorer-go">Спросить</button>
+              </div>
+              <p class="explorer-note" id="explorer-note">Оценки даёт тот же Stockfish 11, что стоит на странице, — через локальный сервер. Обращений к внешним шахматным сайтам нет.</p>
+              <div id="explorer-lines" class="explorer-lines"></div>
+            </div>
+            <div id="games-panel" class="games-panel" role="tabpanel" aria-labelledby="tab-games" hidden>
+              <div class="games-search">
+                <label class="explorer-field">
+                  <span>Ник игрока</span>
+                  <input type="text" id="games-nick" placeholder="например, alice" spellcheck="false" autocomplete="off">
+                </label>
+                <label class="explorer-field">
+                  <span>Сайт</span>
+                  <select id="games-site"><option value="lichess" selected>Lichess</option><option value="chesscom">Chess.com</option></select>
+                </label>
+                <button type="button" id="games-search-go">Найти</button>
+                <button type="button" id="games-pin" class="games-pin" title="Закрепить этот ник">Закрепить</button>
+              </div>
+              <div id="games-pinned" class="games-pinned" aria-label="Закреплённые игроки"></div>
+              <p class="explorer-note" id="games-note">Партии загружаются с Lichess или Chess.com и разбираются на вашем устройстве.</p>
+              <div id="games-list" class="games-list"></div>
+            </div>
+            <div id="review-content" role="tabpanel" aria-labelledby="tab-review">
+              <div class="graph-frame">
+                <div class="graph-label"><span>⌁</span> Преимущество <small>· за белых</small></div>
+                <svg id="review-graph" class="review-graph" viewBox="0 0 400 90" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="График оценки выбранной линии" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></svg>
+              </div>
+              <div id="review-moments" class="review-moments" aria-label="Ключевые моменты"></div>
+              <div class="coach-card">
+                <button id="coach-avatar" class="coach-avatar" type="button" aria-label="Поприветствовать тренера" title="Поприветствовать тренера"><span class="coach-still" aria-hidden="true"></span></button>
+                <div class="coach-copy" aria-live="polite">
+                  <div class="coach-verdict"><span id="coach-badge" class="coach-badge">✦</span><strong id="coach-title">Давайте разберём партию</strong><span id="coach-score" class="coach-score">—</span></div>
+                  <p id="coach-verdict-line" class="coach-verdict-line"></p>
+                  <div id="coach-text" class="coach-text">Сделайте ход или загрузите партию. Я помогу разобраться в идеях.</div>
+                  <div id="coach-themes" class="coach-themes"></div>
+                </div>
+              </div>
+              <div class="coach-actions" aria-label="Действия тренера">
+                <button id="coach-explain" type="button">✧ Объяснить</button>
+                <button id="coach-best" type="button">☆ Лучший</button>
+                <button id="coach-retry" type="button">⟳ Попробовать</button>
+                <button id="coach-next" type="button">Далее →</button>
+              </div>
+              <div id="coach-retry-controls" class="retry-controls" hidden><button id="retry-hint" type="button">Подсказка</button><button id="retry-cancel" type="button">Закончить попытку</button></div>
+              <p id="retry-result" class="retry-result" role="status" hidden></p>
+              <p class="coach-disclaimer">Советы приблизительны и зависят от глубины Stockfish 11.</p>
+            </div>
+          </section>
+          <section class="moves-panel" id="moves-panel" role="tabpanel" aria-label="Ходы партии">
+            <div id="move-list" class="move-list" aria-label="Список ходов и вариантов"></div>
+          </section>
+        </div>
+        <div class="nav" aria-label="Навигация по партии">
+          <button id="first" type="button" aria-label="В начало" title="В начало (Home)">⇤</button>
+          <button id="previous" type="button" aria-label="Предыдущий ход" title="Предыдущий ход (←)">‹</button>
+          <button id="next" type="button" aria-label="Следующий ход" title="Следующий ход (→)">›</button>
+          <button id="last" type="button" aria-label="В конец линии" title="В конец линии (End)">⇥</button>
+          <button id="flip" type="button" aria-label="Повернуть доску" title="Повернуть доску (F)">⟳</button>
+        </div>
+        <div class="analysis-actions" aria-label="Дополнительный разбор">
+          <button id="analyze-position" type="button">↻ Пересчитать</button>
+          <button id="analyze-one" type="button">Разбор хода</button>
+          <button id="analyze-all" type="button">Разбор линии</button>
+        </div>
+        <div class="progress-area"><div id="status" class="status" role="status">Запуск локального анализа…</div><button id="stop" class="stop-button" type="button" hidden>Остановить</button></div>
+        <div class="progress-track" id="progress-track" hidden><div id="progress-bar"></div></div>
+        <div class="results-line"><span id="results-note">Выберите ход или сделайте свой на доске.</span><span class="move-counter" id="move-counter">0 / 0</span></div>
+
+        <details class="fold-panel" id="settings-details">
+          <summary><span class="fold-icon" aria-hidden="true">⚙</span><span><strong>Настройки анализа</strong><small id="settings-summary">0,5 с на вариант · 1 поток</small></span><span class="chevron" aria-hidden="true">⌄</span></summary>
+          <div class="fold-content">
+            <div class="field-grid">
+              <label>Время на вариант<select id="time"><option value="1500" selected>1,5 секунды</option><option value="2000">2 секунды</option><option value="5000">5 секунд</option><option value="10000">10 секунд</option><option value="30000">30 секунд</option></select></label>
+              <label>Потоки<select id="threads"><option value="1" selected>1 поток</option><option value="2">2 потока</option><option value="4">4 потока</option></select></label>
+            </div>
+            <label class="profile-label">Движок<select id="profile"><option value="classic" selected>Обычный Stockfish 11</option><option value="agrofish">Agrofish</option><option value="default">Stockfish 11 Tactical · как есть</option><option value="custom">Загруженный .ini</option></select></label>
+            <div class="profile-actions"><label class="upload-button" for="profile-file">Загрузить .ini ↑</label><input id="profile-file" type="file" accept=".ini,text/plain" class="sr-only"><a class="profile-link" href="stockfish-classic.ini" download>«Обычный SF11» ↓</a><a class="profile-link" href="stockfish-agrofish.ini" download>«Agrofish» ↓</a><button class="text-button" id="download-settings" type="button" disabled>Скачать настройки ↓</button></div>
+            <p class="profile-note" id="profile-message">Для сравнения хода отдельно рассчитываются лучший и сыгранный варианты.</p>
+          </div>
+        </details>
+        <details class="fold-panel" id="appearance-details">
+          <summary><span class="fold-icon" aria-hidden="true">✦</span><span><strong>Тренер и оформление</strong><small>Маскот, язык, доска и фигуры</small></span><span class="chevron" aria-hidden="true">⌄</span></summary>
+          <div class="fold-content appearance-options">
+            <div class="field-grid">
+              <label>Оформление<select id="ui-theme"><option value="dark">Тёмное</option><option value="light">Светлое</option></select></label>
+              <label>Тренер<select id="coach-pick"></select></label>
+              <label>Язык реплик<select id="coach-language"><option value="ru">Русский</option><option value="en">English · оригинал</option></select></label>
+              <label>Доска<select id="board-theme"><option value="violet">Neo · индиго</option><option value="wood">Дерево</option><option value="forest">Лес</option><option value="slate">Графит</option><option value="marble">Мрамор</option><option value="portoro">Portoro</option><option value="terrazzo">Терраццо</option><option value="burl">Burl</option><option value="olmo">Olmo</option><option value="palisander">Палисандр</option><option value="zellige">Зеллиге</option><option value="felt">Сукно</option><option value="leather">Кожа</option><option value="cork">Пробка</option><option value="blueprint">Чертёж</option></select></label>
+              <label>Фигуры<select id="piece-theme"><option value="classic">Классические</option><option value="mochi">Mochi</option><option value="mellow">Mellow</option><option value="poppy">Poppy</option><option value="bop">Bop</option><option value="pebble">Pebble</option><option value="loop">Loop</option><option value="fold">Fold</option><option value="bitty">Bitty</option></select></label>
+            </div>
+            <label class="check-row"><input id="coach-motion" type="checkbox" checked> Анимированный 3D-тренер</label>
+            <label class="check-row"><input id="coach-drawings" type="checkbox" checked> Показывать идеи тренера на доске</label>
+            <label class="check-row"><input id="coach-sound" type="checkbox"> Звук разбора</label>
+            <p class="profile-note">Без WebGL и при уменьшении анимации показывается изображение тренера. Все файлы хранятся локально.</p>
+          </div>
+        </details>
+      </aside>
+
+      <section class="under-board" aria-label="Позиция и партия">
+        <div class="copyable-row"><label for="fen-display">FEN</label><input id="fen-display" readonly spellcheck="false" aria-label="FEN текущей позиции" title="Выделите и скопируйте FEN"></div>
+        <div class="copyable-row pgn-copy"><label for="line-pgn">PGN</label><textarea id="line-pgn" readonly spellcheck="false" aria-label="PGN выбранной линии" title="Выделите и скопируйте PGN"></textarea></div>
+        <div class="game-actions"><button class="text-button" id="new-game" type="button">+ Новая партия</button><button class="text-button" id="download-pgn" type="button">↓ Скачать PGN</button><button class="text-button" id="download" type="button" disabled>↓ Скачать отчёт</button></div>
+        <details class="fold-panel" id="import-details">
+          <summary><span class="fold-icon" aria-hidden="true">⇧</span><span><strong>Импорт партии или позиции</strong><small>Вставить PGN / FEN или выбрать файл</small></span><span class="chevron" aria-hidden="true">⌄</span></summary>
+          <div class="fold-content">
+            <div class="fold-line"><p>Основной вариант · обычные шахматы</p><button class="text-button" id="sample" type="button">Пример партии</button></div>
+            <label class="sr-only" for="pgn">Текст партии в формате PGN или позиция в формате FEN</label><textarea id="pgn" spellcheck="false" aria-describedby="pgn-hint" placeholder="Вставьте сюда PGN или FEN"></textarea>
+            <div class="input-footer"><span id="pgn-hint">Основной вариант · обычные шахматы</span><label class="upload-button" for="pgn-file">Загрузить .pgn ↑</label><input id="pgn-file" type="file" accept=".pgn,text/plain,application/x-chess-pgn" class="sr-only"></div>
+            <button id="load" class="load-button" type="button">Открыть партию / позицию</button>
+          </div>
+        </details>
+        <details class="move-entry"><summary>Ввести ход с клавиатуры</summary><form id="move-form"><label class="sr-only" for="move-input">Ход в SAN или координатной записи</label><input id="move-input" autocomplete="off" spellcheck="false" placeholder="Например, Nf3 или g1f3"><button type="submit">Сделать ход</button></form></details>
+      </section>
+
+      <section class="insight-panel" id="insight-panel" aria-live="polite">
+        <div class="insight-heading"><span class="insight-icon" aria-hidden="true">✦</span><div><span class="context-kicker">ПОДРОБНЫЙ РАЗБОР</span><h2>Объяснение хода</h2></div></div>
+        <div id="insight-content" class="insight-content"><div class="empty-insight"><strong>Здесь появится разбор</strong><p>Выберите ход и запустите разбор хода или линии.</p></div></div>
+      </section>
+    </div>
+    <section id="about" class="about"><div><span class="context-kicker">ОБ АНАЛИЗЕ</span><h2>Расчёт, а не догадка.</h2></div><div><p>Stockfish 11 Tactical вычисляет варианты в браузере. Оценка приводится за белых; сравнение хода и рекомендации выполняется из одной позиции. Короткий расчёт может быть нестабильным.</p><p>Объяснения строятся по найденным вариантам и проверяемым признакам, а не языковой моделью. Доска работает на Chessground; интерфейс вдохновлён Lichess, но приложение не связано с Lichess.</p></div></section>
+  </main>
+  <footer><div>STOCKFISH TACTICAL <span>·</span> ЛОКАЛЬНЫЙ АНАЛИЗ <span>·</span> CHESSGROUND</div><a href="#top">Наверх ↑</a></footer>
+
+  <dialog id="promotion-dialog" aria-labelledby="promotion-title"><form method="dialog"><div class="promotion-title" id="promotion-title">Превращение пешки</div><p>Выберите фигуру</p><div class="promotion-choices cg-wrap">
+    <button type="button" data-promotion="q" aria-label="Ферзь" title="Ферзь"><piece class="queen white"></piece><span>Ферзь</span></button>
+    <button type="button" data-promotion="r" aria-label="Ладья" title="Ладья"><piece class="rook white"></piece><span>Ладья</span></button>
+    <button type="button" data-promotion="b" aria-label="Слон" title="Слон"><piece class="bishop white"></piece><span>Слон</span></button>
+    <button type="button" data-promotion="n" aria-label="Конь" title="Конь"><piece class="knight white"></piece><span>Конь</span></button>
+  </div><button type="button" class="promotion-cancel" id="promotion-cancel">Отмена</button></form></dialog>
+  <script type="module" src="android.mjs"></script>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

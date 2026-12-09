@@ -1,0 +1,199 @@
+name: Сборка приложения LiAnalysis для Android
+
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'wasm/**'
+      - 'tools/**'
+      - 'android/**'
+      - 'src/**'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/android.yml'
+  pull_request:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Emscripten SDK 6.0.9
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.9
+          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.9
+
+      - name: Build the engine and the web part
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          ./tools/build_wasm.sh
+
+      - name: Test the web part
+        run: |
+          node tests/wasm_analysis_test.mjs
+          node tests/wasm_game_tree_test.mjs
+          node tests/wasm_engine_client_test.mjs
+          node tests/wasm_liaccount_test.mjs
+          node tests/wasm_neo_adapter_test.mjs
+          node tests/wasm_neo_tree_test.mjs
+          node tests/wasm_neo_profile_test.mjs
+          node tests/wasm_neo_openings_test.mjs
+          node tests/wasm_profiles_test.mjs
+
+      - name: Put the web part into the package
+        run: node tools/sync_android.mjs
+
+      - name: Install the Capacitor modules
+        run: npm install --no-audit --no-fund
+
+      - name: Check the package
+        run: node tests/android_package_test.mjs
+
+      # The third version of the action asks for the «tools» package, which
+      # Google no longer publishes; the fourth works and installs what the
+      # build needs.
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Accept the licences
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+
+      # The Cordova part of the package is created by the Capacitor command;
+      # it is not kept in the repository.
+      - name: Prepare the Android package
+        run: npx cap sync android
+
+      # The key of the release build is a secret. Without it the package is
+      # built unsigned, and it can only be installed with a trick.
+      - name: Make the key of the release build
+        shell: bash
+        env:
+          LIANALYSIS_KEYSTORE_BASE64: ${{ secrets.LIANALYSIS_KEYSTORE_BASE64 }}
+          LIANALYSIS_KEYSTORE_PASSWORD: ${{ secrets.LIANALYSIS_KEYSTORE_PASSWORD }}
+          LIANALYSIS_KEY_ALIAS: ${{ secrets.LIANALYSIS_KEY_ALIAS }}
+          LIANALYSIS_KEY_PASSWORD: ${{ secrets.LIANALYSIS_KEY_PASSWORD }}
+        run: ./tools/make_release_key.sh
+
+      - name: Build the package
+        shell: bash
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease bundleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo '### Сборка Gradle не удалась' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/gradle.log" >> "$GITHUB_STEP_SUMMARY"
+            exit "$status"
+          fi
+
+      - name: Check the package
+        shell: bash
+        run: |
+          ls -la android/app/build/outputs/apk/release/
+          ls -la android/app/build/outputs/bundle/release/
+          apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          aab=$(find android/app/build/outputs/bundle/release -name '*.aab' | head -1)
+          test -n "$apk" || { echo 'APK не собран' >&2; exit 1; }
+          test -n "$aab" || { echo 'AAB не собран' >&2; exit 1; }
+          # The files get clear names, so nobody has to guess which is which.
+          cp "$apk" "$RUNNER_TEMP/LiAnalysis.apk"
+          cp "$aab" "$RUNNER_TEMP/LiAnalysis.aab"
+          echo "APK: $(stat -c%s "$RUNNER_TEMP/LiAnalysis.apk") байт" >> "$GITHUB_STEP_SUMMARY"
+          echo "AAB: $(stat -c%s "$RUNNER_TEMP/LiAnalysis.aab") байт" >> "$GITHUB_STEP_SUMMARY"
+
+      # The APK and the AAB are uploaded without a zip around them, so each
+      # is downloaded as the file itself and the phone can install it at once.
+      - name: Upload the APK
+        id: apk
+        uses: actions/upload-artifact@v7
+        with:
+          name: LiAnalysis.apk
+          path: ${{ runner.temp }}/LiAnalysis.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the AAB
+        id: aab
+        uses: actions/upload-artifact@v7
+        with:
+          name: LiAnalysis.aab
+          path: ${{ runner.temp }}/LiAnalysis.aab
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Add the download links to the summary
+        shell: bash
+        run: |
+          echo "### LiAnalysis для Android" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- [Установить на телефон — APK](${{ steps.apk.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "- [Для Google Play — AAB](${{ steps.aab.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+
+  # The APK is put into a release, so it is downloaded as the file itself and
+  # not wrapped in a zip: the phone can install it right away.
+  release:
+    needs: android
+    if: github.ref != 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the APK
+        uses: actions/download-artifact@v8
+        with:
+          name: LiAnalysis.apk
+          path: package
+
+      - name: Make the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG: build-${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          cd package
+          ls -la
+          apk=$(find . -name 'LiAnalysis.apk' | head -1)
+          if [ -z "$apk" ]; then echo 'The APK is not in the package' >&2; exit 1; fi
+          sha256sum "$apk" > SHA256SUMS.txt
+          echo "### LiAnalysis $TAG" > notes.md
+          echo "" >> notes.md
+          echo "Приложение для Android: разбор партий, Stockfish 11 и Agrofish." >> notes.md
+          echo "" >> notes.md
+          echo "Установка: скачайте LiAnalysis.apk, разрешите установку из этого" >> notes.md
+          echo "источника в настройках телефона и откройте файл." >> notes.md
+          gh release create "$TAG" "$apk" SHA256SUMS.txt --title "LiAnalysis $TAG" \
+            --notes-file notes.md --target "$GITHUB_SHA" || \
+            gh release upload "$TAG" "$apk" SHA256SUMS.txt --clobber || \
+            echo "The release could not be made from this event; the APK is in the artifacts." >> "$GITHUB_STEP_SUMMARY"
+          echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"

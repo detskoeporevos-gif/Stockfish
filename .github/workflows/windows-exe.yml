@@ -1,0 +1,114 @@
+name: Build Windows executable
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Python for tests
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Configure native x64 build
+        run: cmake -S . -B build -A x64 -DSTOCKFISH_BUILD_TESTS=ON
+
+      - name: Build executable
+        run: cmake --build build --config Release --parallel 2
+
+      - name: Test UCI, perft and tactical search
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'build/Release/stockfish.exe'
+          if (-not (Test-Path $exe)) { throw "Executable not found: $exe" }
+          & (Join-Path $env:GITHUB_WORKSPACE 'build/Release/stockfish_tuning_test.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:GITHUB_WORKSPACE 'build/Release/stockfish_policy_test.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/tactical_uci_test.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/engine_settings_test.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/custom_style_test.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/tuning_uci_test.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/export_uci_options.py $exe docs/engine-options.ru.md --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Prepare executable and source archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifact | Out-Null
+          Copy-Item build/Release/stockfish.exe artifact/stockfish-11-tactical-x64.exe
+          Copy-Item Readme.md, Copying.txt, stockfish-classic.ini, stockfish-agrofish.ini, stockfish-setting-full.ini artifact/
+          Copy-Item -Recurse docs artifact/docs
+          Copy-Item -Recurse experiments artifact/experiments
+          git archive --format=zip --output=artifact/source.zip HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash artifact/stockfish-11-tactical-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  stockfish-11-tactical-x64.exe" | Set-Content -Encoding ascii artifact/SHA256SUMS.txt
+
+      - name: Upload Windows artifact
+        id: artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: stockfish-11-tactical-windows-x64
+          path: artifact/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Add download link to summary
+        shell: pwsh
+        run: |
+          "[Download Windows x64 build](${{ steps.artifact.outputs.artifact-url }})" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content artifact/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
+
+  # The executable is put into a release, so it is downloaded as the file
+  # itself and not wrapped in a zip.
+  release:
+    needs: windows-x64
+    if: github.ref != 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: stockfish-11-tactical-windows-x64
+          path: package
+
+      - name: Make the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG: windows-${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          cd package
+          ls -la
+          exe=$(find . -name 'stockfish-11-tactical-x64.exe' | head -1)
+          sums=$(find . -name 'SHA256SUMS.txt' | head -1)
+          if [ -z "$exe" ]; then echo 'The executable is not in the package' >&2; exit 1; fi
+          echo "### Сборка для Windows $TAG" > notes.md
+          echo "" >> notes.md
+          echo "Запустите stockfish-11-tactical-x64.exe — это обычная программа." >> notes.md
+          gh release create "$TAG" "$exe" ${sums:+"$sums"} \
+            --title "Сборка для Windows $TAG" --notes-file notes.md --target "$GITHUB_SHA" || \
+            gh release upload "$TAG" "$exe" ${sums:+"$sums"} --clobber || \
+            echo "The release could not be made from this event; the file is in the artifacts." >> "$GITHUB_STEP_SUMMARY"
+          echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"
