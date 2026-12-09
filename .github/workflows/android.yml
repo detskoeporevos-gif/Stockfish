@@ -193,7 +193,9 @@ jobs:
           echo "Установка: скачайте LiAnalysis.apk, разрешите установку из этого" >> notes.md
           echo "источника в настройках телефона и откройте файл." >> notes.md
           gh release create "$TAG" "$apk" SHA256SUMS.txt --title "LiAnalysis $TAG" \
-            --notes-file notes.md --target "$GITHUB_SHA" || \
-            gh release upload "$TAG" "$apk" SHA256SUMS.txt --clobber || \
-            echo "The release could not be made from this event; the APK is in the artifacts." >> "$GITHUB_STEP_SUMMARY"
+            --notes-file notes.md --target "$GITHUB_REF_NAME" || \
+            gh release upload "$TAG" "$apk" SHA256SUMS.txt --clobber || {
+            echo "The release could not be made. The reason:" >> "$GITHUB_STEP_SUMMARY"
+            gh release view "$TAG" 2>&1 | tail -5 >> "$GITHUB_STEP_SUMMARY"
+          }
           echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"

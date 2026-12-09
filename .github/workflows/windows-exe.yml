@@ -108,7 +108,9 @@ jobs:
           echo "" >> notes.md
           echo "Запустите stockfish-11-tactical-x64.exe — это обычная программа." >> notes.md
           gh release create "$TAG" "$exe" ${sums:+"$sums"} \
-            --title "Сборка для Windows $TAG" --notes-file notes.md --target "$GITHUB_SHA" || \
-            gh release upload "$TAG" "$exe" ${sums:+"$sums"} --clobber || \
-            echo "The release could not be made from this event; the file is in the artifacts." >> "$GITHUB_STEP_SUMMARY"
+            --title "Сборка для Windows $TAG" --notes-file notes.md --target "$GITHUB_REF_NAME" || \
+            gh release upload "$TAG" "$exe" ${sums:+"$sums"} --clobber || {
+            echo "The release could not be made. The reason:" >> "$GITHUB_STEP_SUMMARY"
+            gh release view "$TAG" 2>&1 | tail -5 >> "$GITHUB_STEP_SUMMARY"
+          }
           echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"

@@ -132,7 +132,9 @@ jobs:
           echo "Распакуйте архив и откройте index.html через локальный сервер:" >> notes.md
           echo "python3 serve_wasm.py --port 8080" >> notes.md
           gh release create "$TAG" "$zip" ${sums:+"$sums"} \
-            --title "Браузерная сборка $TAG" --notes-file notes.md --target "$GITHUB_SHA" || \
-            gh release upload "$TAG" "$zip" ${sums:+"$sums"} --clobber || \
-            echo "The release could not be made from this event; the archive is in the artifacts." >> "$GITHUB_STEP_SUMMARY"
+            --title "Браузерная сборка $TAG" --notes-file notes.md --target "$GITHUB_REF_NAME" || \
+            gh release upload "$TAG" "$zip" ${sums:+"$sums"} --clobber || {
+            echo "The release could not be made. The reason:" >> "$GITHUB_STEP_SUMMARY"
+            gh release view "$TAG" 2>&1 | tail -5 >> "$GITHUB_STEP_SUMMARY"
+          }
           echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"
