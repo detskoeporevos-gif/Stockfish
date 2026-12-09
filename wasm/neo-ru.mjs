@@ -319,6 +319,23 @@ export const RU_THEMES = {
   xray: 'Рентген', attraction: 'Завлечение', interference: 'Перекрытие', clearance: 'Освобождение',
   mate: 'Мат', sacrifice: 'Жертва',
 };
+
+// The sentence over the coach's comment, with {m} standing for the move.
+// Adapted from Neo's i18n (en.ts), which has no Russian.
+export const RU_CLASS_SENTENCES = {
+  brilliant: '{m} — блестящий ход!',
+  great: '{m} — отличная находка',
+  book: '{m} — ход из теории',
+  best: '{m} — лучший ход',
+  excellent: '{m} — превосходный ход',
+  good: '{m} — хороший ход',
+  inaccuracy: '{m} — неточность',
+  mistake: '{m} — ошибка',
+  miss: '{m} — упущение',
+  blunder: '{m} — грубая ошибка',
+};
+export const RU_MATE_SENTENCE = '{m} — мат';
+
 export const ru = {
   ...en,
   viewer: null,
@@ -326,5 +343,7 @@ export const ru = {
   remarks: () => remarks,
   trajectory,
   classLabels: RU_LABELS,
+  classSentences: RU_CLASS_SENTENCES,
+  mateSentence: RU_MATE_SENTENCE,
   openingLine: name => [`Дебют: ${name}.`],
 };

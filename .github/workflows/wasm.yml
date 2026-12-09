@@ -45,6 +45,7 @@ jobs:
           node tests/wasm_engine_client_test.mjs
           node tests/wasm_neo_adapter_test.mjs
           node tests/wasm_neo_tree_test.mjs
+          node tests/wasm_neo_profile_test.mjs
           node tests/wasm_uci_test.cjs build/wasm src/stockfish
 
       - name: Test real browser and local file operations

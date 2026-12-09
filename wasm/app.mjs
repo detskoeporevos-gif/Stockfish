@@ -430,7 +430,8 @@ function makeTask(mode, current, position = positionForNode(state.tree, current)
   const iniText = profile === 'custom' ? state.customIni : null;
   const engineKey = JSON.stringify({ threads, profile, iniText });
   const config = JSON.stringify({ milliseconds, threads, profile, iniText });
-  const profileName = profile === 'hyper' ? 'Гипер-Таль' : profile === 'custom' ? 'свой профиль' : 'заводской профиль';
+  const profileName = profile === 'hyper' ? 'Гипер-Таль' : profile === 'classic' ? 'обычный Stockfish 11'
+    : profile === 'custom' ? 'свой профиль' : 'заводской профиль';
   const description = `${profileName}, ${(milliseconds / 1000).toLocaleString('ru-RU')} с/вариант, ${threads} пот.`;
   if (state.resultConfig !== config) clearResults();
   state.resultConfig = config; state.resultDescription = description;
@@ -758,6 +759,27 @@ function invalidateSettingsDownload() {
 function updateSettingsSummary() {
   el['settings-summary'].textContent = `${(Number(el.time.value) / 1000).toLocaleString('ru-RU')} с на вариант · ${el.threads.selectedOptions[0].textContent}`;
 }
+// The engine choice and its limits are kept between visits, so the analysis
+// does not silently restart with different numbers than the last time.
+const ENGINE_SETTINGS_KEY = 'sf-engine-settings';
+function storeEngineSettings() {
+  try {
+    localStorage.setItem(ENGINE_SETTINGS_KEY, JSON.stringify({
+      profile: el.profile.value, time: el.time.value, threads: el.threads.value,
+    }));
+  } catch (_) { /* storage may be disabled */ }
+}
+function restoreEngineSettings() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(ENGINE_SETTINGS_KEY) || 'null'); } catch (_) { saved = null; }
+  if (!saved || typeof saved !== 'object') return;
+  if (typeof saved.profile === 'string' && [...el.profile.options].some(o => o.value === saved.profile))
+    el.profile.value = saved.profile;
+  if (typeof saved.time === 'string' && [...el.time.options].some(o => o.value === saved.time))
+    el.time.value = saved.time;
+  if (typeof saved.threads === 'string' && [...el.threads.options].some(o => o.value === saved.threads))
+    el.threads.value = saved.threads;
+}
 function settingsChanged() {
   // A retry's answer came from the old configuration and must not survive it.
   if (state.retry) { state.selected = state.retry.target; state.retry = null; }
@@ -785,15 +807,23 @@ el['profile-file'].addEventListener('change', async event => {
     updateControls();
   }
 });
+function profileMessage() {
+  if (el.profile.value === 'custom')
+    return state.customIni === null ? 'Сначала загрузите файл .ini.'
+      : `Выбран файл: ${state.customIniName}. Он проверяется движком при запуске анализа.`;
+  if (el.profile.value === 'classic')
+    return 'Обычный Stockfish 11: без SuperDepth, тактического дебюта и поиска жертв. Оценки не совпадают с оригиналом — изменены сам поиск и оценка форка.';
+  if (el.profile.value === 'hyper')
+    return 'Гипер-Таль: тактический профиль для атаки и жертв.';
+  return 'Заводские настройки форка, включая тактические изменения.';
+}
 el.profile.addEventListener('change', () => {
-  invalidateSettingsDownload();
-  el['profile-message'].textContent = el.profile.value === 'custom'
-    ? (state.customIni === null ? 'Сначала загрузите файл .ini.' : `Выбран файл: ${state.customIniName}. Он проверяется движком при запуске анализа.`)
-    : 'Для сравнения каждого хода отдельно рассчитываются лучший и сыгранный варианты.';
+  invalidateSettingsDownload(); storeEngineSettings();
+  el['profile-message'].textContent = profileMessage();
   settingsChanged();
 });
-el.time.addEventListener('change', () => { updateSettingsSummary(); settingsChanged(); });
-el.threads.addEventListener('change', () => { invalidateSettingsDownload(); updateSettingsSummary(); settingsChanged(); });
+el.time.addEventListener('change', () => { storeEngineSettings(); updateSettingsSummary(); settingsChanged(); });
+el.threads.addEventListener('change', () => { invalidateSettingsDownload(); storeEngineSettings(); updateSettingsSummary(); settingsChanged(); });
 el['download-settings'].addEventListener('click', () => {
   if (state.exportedIni) downloadText(state.exportedIni, 'stockfish-setting.ini');
 });
@@ -876,5 +906,8 @@ document.addEventListener('keydown', event => {
 window.addEventListener('pagehide', () => { submitTask(null); closeEngine(); reviewPanel.destroyMascot(); });
 window.addEventListener('pageshow', event => { if (event.persisted) { void reviewPanel.syncMascot(); scheduleAuto(); } });
 el.pgn.value = '';
+restoreEngineSettings();
+updateSettingsSummary();
+el['profile-message'].textContent = profileMessage();
 resetTree(emptyGame(), '');
 scheduleAuto();

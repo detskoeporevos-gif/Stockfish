@@ -9,8 +9,10 @@ ROOT = Path(__file__).resolve().parent.parent
 RUNTIME_FILES = [
     "index.html", "style.css", "neo.css", "app.mjs", "analysis.mjs", "game-tree.mjs", "engine-client.mjs",
     "neo-adapter.mjs", "neo-tree.mjs", "neo-ru.mjs", "neo-ui.mjs",
+    "neo-profile.mjs", "neo-radar.mjs",
     "engine-worker.js", "node-uci.cjs", "stockfish-core.js", "stockfish-core.wasm",
-    "stockfish-setting.ini", "serve_wasm.py", "README.ru.txt", "vendor/chess.mjs", "vendor/chess.LICENSE", "vendor/README.md",
+    "stockfish-setting.ini", "stockfish-classic.ini", "serve_wasm.py", "README.ru.txt",
+    "vendor/chess.mjs", "vendor/chess.LICENSE", "vendor/README.md",
     "vendor/chessground/chessground.min.js", "vendor/chessground/LICENSE", "vendor/chessground/README.md",
     "vendor/chessground/package.json", "vendor/chessground/src/chessground.ts",
     "vendor/chessground/assets/chessground.base.css", "vendor/chessground/assets/chessground.brown.css",
@@ -38,7 +40,8 @@ RUNTIME_FILES += [
 def source_files():
     # Include all code and build inputs, but not generated object files, native
     # binaries, caches, or Git internals. The archive is usable without Git.
-    for name in ("Copying.txt", "Readme.md", "CMakeLists.txt", "stockfish-setting.ini", "stockfish-setting-full.ini"):
+    for name in ("Copying.txt", "Readme.md", "CMakeLists.txt", "stockfish-setting.ini",
+                 "stockfish-setting-full.ini", "stockfish-classic.ini"):
         yield ROOT / name
     for directory in ("src", "wasm", "tools", "docs", "tests"):
         for path in sorted((ROOT / directory).rglob("*")):

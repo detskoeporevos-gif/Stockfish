@@ -202,11 +202,11 @@ async function downloaded(page, selector) {
     assert.match(branchPgn.text, /\[Result "\*"\]/);
     const branchReport = await downloaded(page, '#download');
     assert.match(branchReport.text, /Линия: 1\. d4 1\.\.\. d5/);
-    assert.equal(await page.getByRole('button', { name: /^1\. e4/ }).count(), 1, 'main line was retained');
+    assert.equal(await page.locator('.move-row[aria-label^="1. e4"]').count(), 1, 'main line was retained');
     await page.click('#first');
     await page.click('#analyze-position');
     await completed(page);
-    await page.getByRole('button', { name: /^1\. d4/ }).click();
+    await page.locator('.move-row[aria-label^="1. d4"]').first().click();
     await page.locator('.insight-link').click();
     assert.match(await page.locator('#engine-line-label').innerText(), /1\. D4/, 'show the selected branch recommendation even if the parent has its own evaluation');
     await page.click('#flip');

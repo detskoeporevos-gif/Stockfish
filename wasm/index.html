@@ -77,6 +77,7 @@
                 <button id="coach-avatar" class="coach-avatar" type="button" aria-label="Поприветствовать тренера" title="Поприветствовать тренера"><span class="coach-still" aria-hidden="true"></span></button>
                 <div class="coach-copy" aria-live="polite">
                   <div class="coach-verdict"><span id="coach-badge" class="coach-badge">✦</span><strong id="coach-title">Давайте разберём партию</strong><span id="coach-score" class="coach-score">—</span></div>
+                  <p id="coach-verdict-line" class="coach-verdict-line"></p>
                   <div id="coach-text" class="coach-text">Сделайте ход или загрузите партию. Я помогу разобраться в идеях.</div>
                   <div id="coach-themes" class="coach-themes"></div>
                 </div>
@@ -119,8 +120,8 @@
               <label>Время на вариант<select id="time"><option value="200">0,2 секунды</option><option value="500" selected>0,5 секунды</option><option value="1000">1 секунда</option><option value="2000">2 секунды</option><option value="5000">5 секунд</option><option value="10000">10 секунд</option></select></label>
               <label>Потоки<select id="threads"><option value="1" selected>1 поток</option><option value="2">2 потока</option><option value="4">4 потока</option></select></label>
             </div>
-            <label class="profile-label">Профиль движка<select id="profile"><option value="default">Заводские настройки</option><option value="hyper">Гипер-Таль · атака и жертвы</option><option value="custom">Загруженный .ini</option></select></label>
-            <div class="profile-actions"><label class="upload-button" for="profile-file">Загрузить .ini ↑</label><input id="profile-file" type="file" accept=".ini,text/plain" class="sr-only"><a class="profile-link" href="stockfish-setting.ini" download>«Гипер-Таль» ↓</a><button class="text-button" id="download-settings" type="button" disabled>Скачать настройки ↓</button></div>
+            <label class="profile-label">Движок<select id="profile"><option value="default" selected>Stockfish 11 Tactical · как есть</option><option value="classic">Обычный Stockfish 11</option><option value="hyper">Stockfish 11 Tactical · атака и жертвы</option><option value="custom">Загруженный .ini</option></select></label>
+            <div class="profile-actions"><label class="upload-button" for="profile-file">Загрузить .ini ↑</label><input id="profile-file" type="file" accept=".ini,text/plain" class="sr-only"><a class="profile-link" href="stockfish-setting.ini" download>«Гипер-Таль» ↓</a><a class="profile-link" href="stockfish-classic.ini" download>«Обычный SF11» ↓</a><button class="text-button" id="download-settings" type="button" disabled>Скачать настройки ↓</button></div>
             <p class="profile-note" id="profile-message">Для сравнения хода отдельно рассчитываются лучший и сыгранный варианты.</p>
           </div>
         </details>
@@ -128,9 +129,10 @@
           <summary><span class="fold-icon" aria-hidden="true">✦</span><span><strong>Тренер и оформление</strong><small>Маскот, язык, доска и фигуры</small></span><span class="chevron" aria-hidden="true">⌄</span></summary>
           <div class="fold-content appearance-options">
             <div class="field-grid">
+              <label>Оформление<select id="ui-theme"><option value="dark">Тёмное</option><option value="light">Светлое</option></select></label>
               <label>Тренер<select id="coach-pick"></select></label>
               <label>Язык реплик<select id="coach-language"><option value="ru">Русский</option><option value="en">English · оригинал</option></select></label>
-              <label>Доска<select id="board-theme"><option value="violet">Neo · индиго</option><option value="wood">Дерево</option><option value="forest">Лес</option><option value="slate">Графит</option></select></label>
+              <label>Доска<select id="board-theme"><option value="violet">Neo · индиго</option><option value="wood">Дерево</option><option value="forest">Лес</option><option value="slate">Графит</option><option value="marble">Мрамор</option><option value="portoro">Portoro</option><option value="terrazzo">Терраццо</option><option value="burl">Burl</option><option value="olmo">Olmo</option><option value="palisander">Палисандр</option><option value="zellige">Зеллиге</option><option value="felt">Сукно</option><option value="leather">Кожа</option><option value="cork">Пробка</option><option value="blueprint">Чертёж</option></select></label>
               <label>Фигуры<select id="piece-theme"><option value="classic">Классические</option><option value="mochi">Mochi</option><option value="mellow">Mellow</option><option value="poppy">Poppy</option><option value="bop">Bop</option><option value="pebble">Pebble</option><option value="loop">Loop</option><option value="fold">Fold</option><option value="bitty">Bitty</option></select></label>
             </div>
             <label class="check-row"><input id="coach-motion" type="checkbox" checked> Анимированный 3D-тренер</label>

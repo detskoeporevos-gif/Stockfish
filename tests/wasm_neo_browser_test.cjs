@@ -21,6 +21,9 @@ function installFakeWorker() {
       if (command === 'uci') answer('uciok');
       else if (command === 'isready') answer('readyok');
       else if (command === 'setoption name Save Settings') answer('info string Settings saved to /saved-profile.ini');
+      else if (command === 'setoption name Load Settings') answer(`info string Settings loaded from ${this.settingsFile || '/stockfish-setting.ini'}`);
+      else if (typeof command === 'string' && command.startsWith('setoption name Settings File value '))
+        this.settingsFile = command.slice('setoption name Settings File value '.length);
       else if (command && command.type === 'read-file') answer({ type: 'file-result', requestId: command.requestId, ok: true, text: 'Threads=1\n' });
       else if (command === 'quit') answer({ type: 'closed' });
       else if (typeof command === 'string' && command.startsWith('setoption name MultiPV value ')) this.multipv = Number(command.split(' ').at(-1));
@@ -125,6 +128,20 @@ async function downloaded(page, selector) {
     assert.match(report.text, /Комментарий тренера: .*\bQh4\b/);
     assert.doesNotMatch(report.text, /\[\[/, 'the report has no render tokens');
 
+    // The verdict's own sentence stands over the coach's comment.
+    assert.match(await page.locator('#coach-verdict-line').innerText(), /g4 — грубая ошибка/);
+
+    // The summary carries each side's profile as a radar over the six axes.
+    await page.click('#tab-summary');
+    assert.equal(await page.locator('.summary-radar').count(), 1);
+    assert.equal(await page.locator('.summary-radar__shape').count(), 2, 'one shape per side');
+    assert.ok(await page.locator('.summary-radar__label').count() >= 6, 'every axis is named');
+    const radarText = await page.locator('.summary-radar').evaluate(element => element.textContent);
+    assert.match(radarText, /Дебют/);
+    assert.match(radarText, /Реализация/);
+    assert.equal(await page.locator('.summary-radar-key').count(), 2);
+    await page.click('#tab-review');
+
     // Graph keyboard and pointer navigation follow the same chosen branch.
     await page.locator('#review-graph').focus(); await page.keyboard.press('Home');
     assert.match(await page.locator('#position-title').innerText(), /Начальная позиция/);
@@ -184,9 +201,11 @@ async function downloaded(page, selector) {
     await page.selectOption('#coach-language', 'en');
     await page.selectOption('#board-theme', 'wood');
     await page.selectOption('#piece-theme', 'mochi');
+    await page.selectOption('#ui-theme', 'light');
     assert.match(await page.locator('#coach-title').innerText(), /Blunder/);
     assert.match(await page.locator('#coach-text').innerText(), /mate/i);
     assert.equal(await page.locator('html').getAttribute('data-board-theme'), 'wood');
+    assert.equal(await page.locator('html').getAttribute('data-ui-theme'), 'light');
     assert.match(await page.locator('cg-board piece.white.pawn').first().evaluate(el => getComputedStyle(el).backgroundImage), /\/mochi\/wP\.webp/);
     assert.match(await page.locator('.coach-still').evaluate(el => getComputedStyle(el).backgroundImage), /mascot-5\.webp/);
     await page.uncheck('#coach-drawings');
@@ -198,6 +217,13 @@ async function downloaded(page, selector) {
     assert.equal(await page.locator('#coach-retry-controls').isHidden(), true);
     assert.match(await page.locator('#position-title').innerText(), /2\. g4/);
     assert.equal(await page.locator('.move-quality').count(), 0);
+
+    // The engine can be switched to ordinary Stockfish 11; the choice and the
+    // limits are kept between visits.
+    assert.deepEqual(await page.locator('#profile option').evaluateAll(
+      options => options.map(option => option.value)), ['default', 'classic', 'hyper', 'custom']);
+    await page.selectOption('#profile', 'classic');
+    assert.match(await page.locator('#profile-message').innerText(), /Обычный Stockfish 11/);
     await page.setViewportSize({ width: 320, height: 800 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.reload({ waitUntil: 'networkidle' });
@@ -205,6 +231,8 @@ async function downloaded(page, selector) {
     assert.equal(await page.locator('#coach-language').inputValue(), 'en');
     assert.equal(await page.locator('#board-theme').inputValue(), 'wood');
     assert.equal(await page.locator('#piece-theme').inputValue(), 'mochi');
+    assert.equal(await page.locator('#ui-theme').inputValue(), 'light');
+    assert.equal(await page.locator('#profile').inputValue(), 'classic');
     assert.equal(await page.locator('#coach-drawings').isChecked(), false);
     assert.equal(await page.locator('#coach-avatar canvas').count(), 0);
     assert.deepEqual(errors, []); assert.deepEqual(failures, []); assert.deepEqual(external, []);

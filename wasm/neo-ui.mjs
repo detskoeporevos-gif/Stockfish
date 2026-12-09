@@ -2,7 +2,10 @@
 // and UCI scheduler remain owned by app.mjs; this module only reads their state.
 import { lineThrough } from './game-tree.mjs';
 import { coachComment, CLASS_COLORS, playerAccuracy, classCounts, RU_LABELS, RU_THEMES,
-  LABELS_EN, THEMES_EN } from './neo-adapter.mjs';
+  LABELS_EN, THEMES_EN, verdictSentence } from './neo-adapter.mjs';
+import { playerProfile, phaseBreakdown, PROFILE_AXES, RU_AXIS_LABELS, EN_AXIS_LABELS,
+  RU_PHASE_LABELS, EN_PHASE_LABELS } from './neo-profile.mjs';
+import { radarSvg } from './neo-radar.mjs';
 import { winPercent } from './vendor/lichessneo/coach.bundle.mjs';
 
 const $ = id => document.getElementById(id);
@@ -19,7 +22,8 @@ const COACHES = [
   [22, 'Яйцо'], [23, 'Газировка'], [24, 'Облако'], [25, 'Слайм'], [26, 'Звёздочка'],
 ];
 const SETS = new Set(['classic', 'mochi', 'mellow', 'poppy', 'bop', 'pebble', 'loop', 'fold', 'bitty']);
-const BOARDS = new Set(['violet', 'wood', 'forest', 'slate']);
+const BOARDS = new Set(['violet', 'wood', 'forest', 'slate', 'marble', 'portoro', 'terrazzo',
+  'burl', 'olmo', 'palisander', 'zellige', 'felt', 'leather', 'cork', 'blueprint']);
 const getStored = (key, fallback) => { try { return localStorage.getItem(`sf-neo-${key}`) ?? fallback; } catch (_) { return fallback; } };
 const putStored = (key, value) => { try { localStorage.setItem(`sf-neo-${key}`, String(value)); } catch (_) { /* storage may be disabled */ } };
 
@@ -98,10 +102,12 @@ export class ReviewPanel {
     this.draw = getStored('draw', '1') !== '0';
     this.board = getStored('board', 'violet'); if (!BOARDS.has(this.board)) this.board = 'violet';
     this.pieces = getStored('pieces', 'classic'); if (!SETS.has(this.pieces)) this.pieces = 'classic';
+    this.theme = getStored('theme', 'dark') === 'light' ? 'light' : 'dark';
     for (const [id, name] of COACHES) { const option = make('option', '', name); option.value = id; $('coach-pick').append(option); }
     $('coach-pick').value = String(this.coach); $('coach-language').value = this.language;
     $('coach-motion').checked = this.motion; $('coach-drawings').checked = this.draw;
     $('board-theme').value = this.board; $('piece-theme').value = this.pieces;
+    $('ui-theme').value = this.theme;
     this.updateAppearance(); this.showStill();
     $('coach-pick').addEventListener('change', event => {
       this.coach = Number(event.target.value); putStored('coach', this.coach); this.showStill();
@@ -122,6 +128,9 @@ export class ReviewPanel {
     });
     $('piece-theme').addEventListener('change', event => {
       if (!SETS.has(event.target.value)) return; this.pieces = event.target.value; putStored('pieces', this.pieces); this.updateAppearance();
+    });
+    $('ui-theme').addEventListener('change', event => {
+      this.theme = event.target.value === 'light' ? 'light' : 'dark'; putStored('theme', this.theme); this.updateAppearance();
     });
     for (const name of ['summary', 'review', 'moves']) {
       $(`tab-${name}`).addEventListener('click', () => this.setTab(name));
@@ -164,6 +173,7 @@ export class ReviewPanel {
 
   updateAppearance() {
     const root = document.documentElement; root.dataset.boardTheme = this.board; root.dataset.pieceTheme = this.pieces;
+    root.dataset.uiTheme = this.theme;
     if (this.pieces !== 'classic') {
       for (const color of ['w', 'b']) for (const role of ['P', 'N', 'B', 'R', 'Q', 'K'])
         root.style.setProperty(`--neo-${color}${role}`, `url("vendor/lichessneo/img/pieces/${this.pieces}/${color}${role}.webp")`);
@@ -290,13 +300,50 @@ export class ReviewPanel {
     wrap.append(make('div', 'summary-title', 'Партия в цифрах'));
     wrap.append(make('p', 'summary-sub', `Проанализировано ${reviews.length} из ${path.length} ходов выбранной линии. Оценка приблизительна.`));
     const players = make('div', 'summary-players');
+    const names = {};
     for (const [color, key, fallback] of [['white', 'White', 'Белые'], ['black', 'Black', 'Чёрные']]) {
       const box = make('div', 'summary-player', headers[key] && headers[key] !== '?' ? headers[key] : fallback);
+      names[color] = headers[key] && headers[key] !== '?' ? headers[key] : fallback;
       const accuracy = playerAccuracy(verdicts, color);
       box.append(make('strong', '', accuracy === null ? '—' : `${accuracy.toFixed(1)}%`), make('span', '', 'точность по разобранным ходам'));
       players.append(box);
     }
     wrap.append(players);
+
+    // The radar: each side's game in six scores. It needs the positions the
+    // moves were played from, so it stays empty until the lines are judged.
+    const profiles = { white: playerProfile(verdicts, 'white'), black: playerProfile(verdicts, 'black') };
+    const radar = radarSvg(profiles, names, this.language === 'en' ? EN_AXIS_LABELS : RU_AXIS_LABELS);
+    if (radar) {
+      const frame = make('div', 'summary-radar-frame');
+      frame.append(make('div', 'summary-section', 'Профиль игры'), radar);
+      const legend = make('div', 'summary-radar-legend');
+      for (const color of ['white', 'black']) {
+        if (!profiles[color]) continue;
+        const key = make('span', `summary-radar-key summary-radar-key--${color}`);
+        key.append(make('i', ''), make('span', '', names[color]));
+        legend.append(key);
+      }
+      frame.append(legend);
+      wrap.append(frame);
+    }
+
+    // The phases of the game, each with its own accuracy.
+    const phases = phaseBreakdown(verdicts);
+    if (phases.length > 1) {
+      const list = make('div', 'summary-phases');
+      list.append(make('div', 'summary-section', 'Фазы партии'));
+      const labels = this.language === 'en' ? EN_PHASE_LABELS : RU_PHASE_LABELS;
+      for (const phase of phases) {
+        const row = make('div', 'summary-phase');
+        row.append(make('span', '', labels[phase.phase] || phase.phase),
+          make('small', '', `${phase.moves.length} ${phase.moves.length === 1 ? 'ход' : 'ходов'}`),
+          make('strong', '', phase.accuracy === null ? '—' : `${Math.round(phase.accuracy)}%`));
+        list.append(row);
+      }
+      wrap.append(list);
+    }
+
     for (const key of ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'miss', 'blunder']) {
       const row = make('div', 'summary-row'); row.append(make('span', '', `${SYMBOL[key]}  ${RU_LABELS[key]}`));
       for (const color of ['white', 'black']) {
@@ -316,6 +363,7 @@ export class ReviewPanel {
   renderCoach(state) {
     const current = state.selected, review = current.neo, verdict = review?.verdict;
     const badge = $('coach-badge'), title = $('coach-title'), text = $('coach-text'), score = $('coach-score'), themes = $('coach-themes');
+    const verdictLine = $('coach-verdict-line');
     const action = ['coach-explain', 'coach-best', 'coach-retry', 'coach-next'];
     const errorClass = verdict && ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(verdict.moveClass);
     const comment = !state.retry ? this.comment(review) : null;
@@ -323,18 +371,24 @@ export class ReviewPanel {
     themes.replaceChildren();
     if (state.retry) {
       badge.textContent = '?'; title.textContent = 'Попробуйте найти лучший ход'; score.textContent = '—';
+      verdictLine.textContent = '';
       text.textContent = state.retry.feedback || 'Сделайте ход на доске. Засчитывается ход, выбранный движком.';
       this.mood = 'thinking';
     } else if (!current.move) {
       badge.textContent = '✦'; title.textContent = 'Давайте разберём партию'; score.textContent = '—';
+      verdictLine.textContent = '';
       text.textContent = 'Сделайте ход или загрузите партию. Я помогу разобраться в идеях.'; this.mood = 'neutral';
     } else if (review?.uncertain) {
       badge.textContent = '≈'; title.textContent = `${moveLabel(current.move)} · оценки расходятся`; score.textContent = scoreText(review.after);
+      verdictLine.textContent = '';
       text.textContent = 'Отдельные расчёты дали несогласованные оценки. Увеличьте время поиска и проверьте ход снова.'; this.mood = 'thinking';
     } else if (review && comment) {
       const cls = verdict.moveClass;
       badge.textContent = SYMBOL[cls]; badge.style.color = CLASS_COLORS[cls]; badge.style.background = `${CLASS_COLORS[cls]}26`;
       title.textContent = `${moveLabel(current.move)} · ${moveClassLabel(review, this.language)}`; score.textContent = scoreText(review.after);
+      // The verdict's own sentence, the way Neo writes it above the comment.
+      verdictLine.textContent = verdictSentence(cls, current.move.san, this.language);
+      verdictLine.style.color = CLASS_COLORS[cls];
       const fragment = document.createDocumentFragment();
       for (const part of comment.parts) {
         const paragraph = make('p', part.detail ? 'coach-detail' : '');
@@ -345,6 +399,7 @@ export class ReviewPanel {
       this.mood = comment.mood;
     } else {
       badge.textContent = '✦'; title.textContent = moveLabel(current.move); score.textContent = '—';
+      verdictLine.textContent = '';
       const thinking = [state.active, state.pending].some(task => task && !task.cancelled && task.node === current);
       text.textContent = current.move.san.includes('#') ? 'Мат! Партия окончена. Разбор хода покажет сравнение вариантов.'
         : thinking ? 'Смотрю позицию и сравниваю варианты…' : 'Нажмите «Разбор хода» или «Разбор линии», чтобы увидеть объяснение.';

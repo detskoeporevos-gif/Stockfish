@@ -3,11 +3,34 @@
 import { chessAt, formatVariation, isAutomaticGameOver, toWhite } from './analysis.mjs';
 import { judge, withMiss, findings, themesOf, explanation, freshTold, winPercent,
   en, classMood, CLASS_COLORS, playerAccuracy, classCounts } from './vendor/lichessneo/coach.bundle.mjs';
-import { ru, RU_LABELS, RU_THEMES } from './neo-ru.mjs';
+import { ru, RU_LABELS, RU_THEMES, RU_CLASS_SENTENCES, RU_MATE_SENTENCE } from './neo-ru.mjs';
 
 export { classMood, CLASS_COLORS, playerAccuracy, classCounts, RU_LABELS, RU_THEMES };
 export const LABELS_EN = en.classLabels;
 export const THEMES_EN = en.ui.themes;
+
+// The sentence over the coach's comment, as Neo writes it: "{m} is best".
+// The move's piece stands as a figurine, the way Neo shows it.
+const FIGURINES = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' };
+
+function sanWithFigurines(san) {
+  return san.split(/([KQRBN])/).map((text, index) =>
+    index % 2 === 1 && FIGURINES[text] ? FIGURINES[text] : text).join('');
+}
+
+/**
+ * The verdict's sentence, with the move's name in it. A mate that is also the
+ * best move is announced as mate, as Neo does.
+ */
+export function verdictSentence(moveClass, san, language = 'ru') {
+  const sentences = language === 'en' ? en.classSentences : RU_CLASS_SENTENCES;
+  const mateSentence = language === 'en' ? en.mateSentence : RU_MATE_SENTENCE;
+  const template = moveClass === 'best' && san?.endsWith('#') ? mateSentence : sentences[moveClass];
+  if (!template) return '';
+  const at = template.indexOf('{m}');
+  if (at < 0) return template;
+  return template.slice(0, at) + sanWithFigurines(san) + template.slice(at + 3);
+}
 
 const NO_THREATS = { before: null, after: null };
 const whiteChance = score => score.kind === 'mate'

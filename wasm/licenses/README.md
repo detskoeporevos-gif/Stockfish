@@ -24,3 +24,12 @@ bundles use Zod; their MIT notices are `vendor/lichessneo/three.LICENSE` and
 `vendor/lichessneo/zod.LICENSE`. The standalone UI and Russian templates are
 adaptations; LichessNeo's online opening studies and other web services are
 not bundled or contacted.
+
+The review summary's radar and the phases of a game follow LichessNeo's
+`judge/profile.ts` and `rating/phases.ts` (MIT, © 2026 Théophile Wallez): the
+axes, the scores and the divisions of a game are the same, while the drawing
+and the surrounding layout are ours. The colours of the material boards are
+the ones LichessNeo reads off the materials it shows
+(`src/content/packs/materials.ts`), likewise MIT. The Russian sentences over
+the coach's comment are our own translation of Neo's English templates, which
+ship no Russian.

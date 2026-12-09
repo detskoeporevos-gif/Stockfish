@@ -41,3 +41,16 @@ pieces and the CC0 sample sounds that upstream ships in `packs/samples/` are
 
 The mascot is rendered in the browser with Three.js (MIT, `three.LICENSE`); the
 bundles also contain parts of Zod (MIT, `zod.LICENSE`).
+
+## What is adapted from the sources here
+
+* `judge/profile.ts` — the six axes of a player's profile and the scores on
+  them; our `wasm/neo-profile.mjs` reads the same axes from the same verdicts.
+* `rating/phases.ts` — the division of a game into its phases; ours uses the
+  same rules and the same region scores.
+* `comment/title.ts` — the shape of the sentence over the coach's comment
+  ("{m} is best"); ours adds the Russian sentences, which upstream has not.
+* `content/packs/materials.ts` — the colours of the material boards; ours uses
+  the same pairs as its own board themes.
+
+The drawings themselves (the radar, the phase list) are ours.

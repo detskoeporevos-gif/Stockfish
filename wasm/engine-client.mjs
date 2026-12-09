@@ -125,7 +125,7 @@ export class EngineClient {
   }
 
   async initialize({ profile = 'default', threads = 1, hash = 16, iniText = null } = {}) {
-    if (!['default', 'hyper', 'custom'].includes(profile) || !Number.isInteger(threads) || threads < 1 || threads > 4
+    if (!['default', 'hyper', 'classic', 'custom'].includes(profile) || !Number.isInteger(threads) || threads < 1 || threads > 4
         || !Number.isInteger(hash) || hash < 1 || hash > 128 || (profile === 'custom' && typeof iniText !== 'string'))
       throw new Error('Недопустимые параметры движка или не выбран файл профиля.');
     await this.startup;
@@ -133,7 +133,10 @@ export class EngineClient {
     this.send('uci');
     await response;
     if (profile !== 'default') {
-      const path = profile === 'hyper' ? '/stockfish-setting.ini' : '/custom-profile.ini';
+      // 'hyper' is the fork's own partial profile and 'classic' the ordinary
+      // Stockfish 11 settings; both ship inside the engine's virtual disk.
+      const path = profile === 'hyper' ? '/stockfish-setting.ini'
+        : profile === 'classic' ? '/stockfish-classic.ini' : '/custom-profile.ini';
       if (profile === 'custom') await this.fileRequest('write-file', path, iniText);
       this.send(`setoption name Settings File value ${path}`);
       response = this.waitFor(line => line.startsWith('info string Settings loaded from ') || line.startsWith('info string Settings load failed:'));

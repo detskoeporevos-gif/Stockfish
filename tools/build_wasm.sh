@@ -33,11 +33,13 @@ fi
   -sEXPORTED_FUNCTIONS='["_sf_initialize","_sf_command","_sf_shutdown"]' \
   -sEXPORTED_RUNTIME_METHODS='["ccall","FS"]' \
   --embed-file stockfish-setting.ini@/stockfish-setting.ini \
+  --embed-file stockfish-classic.ini@/stockfish-classic.ini \
   -o "$OUT/stockfish-core.js"
 
 cp wasm/engine-worker.js wasm/node-uci.cjs wasm/index.html wasm/style.css wasm/neo.css \
   wasm/app.mjs wasm/analysis.mjs wasm/game-tree.mjs wasm/engine-client.mjs \
-  wasm/neo-adapter.mjs wasm/neo-tree.mjs wasm/neo-ru.mjs wasm/neo-ui.mjs wasm/README.ru.txt \
+  wasm/neo-adapter.mjs wasm/neo-tree.mjs wasm/neo-ru.mjs wasm/neo-ui.mjs \
+  wasm/neo-profile.mjs wasm/neo-radar.mjs wasm/README.ru.txt \
   tools/serve_wasm.py "$OUT/"
 mkdir -p "$OUT/vendor" "$OUT/licenses"
 cp wasm/vendor/chess.mjs wasm/vendor/chess.LICENSE wasm/vendor/README.md "$OUT/vendor/"
@@ -52,5 +54,6 @@ cp wasm/vendor/lichessneo/*.bundle.mjs wasm/vendor/lichessneo/LICENSE \
 cp -R wasm/vendor/lichessneo/img "$OUT/vendor/lichessneo/"
 cp wasm/licenses/* "$OUT/licenses/"
 cp stockfish-setting.ini "$OUT/stockfish-setting.ini"
+cp stockfish-classic.ini "$OUT/stockfish-classic.ini"
 cp Copying.txt "$OUT/licenses/stockfish-GPLv3.txt"
 echo "WASM engine built in $OUT"
