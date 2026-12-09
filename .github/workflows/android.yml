@@ -123,22 +123,73 @@ jobs:
           aab=$(find android/app/build/outputs/bundle/release -name '*.aab' | head -1)
           test -n "$apk" || { echo 'APK не собран' >&2; exit 1; }
           test -n "$aab" || { echo 'AAB не собран' >&2; exit 1; }
-          echo "APK: $apk" >> "$GITHUB_STEP_SUMMARY"
-          echo "AAB: $aab" >> "$GITHUB_STEP_SUMMARY"
+          # The files get clear names, so nobody has to guess which is which.
+          cp "$apk" "$RUNNER_TEMP/LiAnalysis.apk"
+          cp "$aab" "$RUNNER_TEMP/LiAnalysis.aab"
+          echo "APK: $(stat -c%s "$RUNNER_TEMP/LiAnalysis.apk") байт" >> "$GITHUB_STEP_SUMMARY"
+          echo "AAB: $(stat -c%s "$RUNNER_TEMP/LiAnalysis.aab") байт" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload the package
+      # The APK and the AAB are uploaded without a zip around them, so each
+      # is downloaded as the file itself and the phone can install it at once.
+      - name: Upload the APK
+        id: apk
         uses: actions/upload-artifact@v7
         with:
-          name: lianalysis-android
-          path: |
-            android/app/build/outputs/apk/release/*.apk
-            android/app/build/outputs/bundle/release/*.aab
+          name: LiAnalysis.apk
+          path: ${{ runner.temp }}/LiAnalysis.apk
+          archive: false
           if-no-files-found: error
           retention-days: 30
 
-      - name: Add the download link to the summary
+      - name: Upload the AAB
+        id: aab
+        uses: actions/upload-artifact@v7
+        with:
+          name: LiAnalysis.aab
+          path: ${{ runner.temp }}/LiAnalysis.aab
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Add the download links to the summary
         shell: bash
         run: |
           echo "### LiAnalysis для Android" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "[Скачать APK и AAB](${{ steps.upload.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "- [Установить на телефон — APK](${{ steps.apk.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "- [Для Google Play — AAB](${{ steps.aab.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+
+  # The APK is put into a release, so it is downloaded as the file itself and
+  # not wrapped in a zip: the phone can install it right away.
+  release:
+    needs: android
+    if: github.event_name == 'push' && github.ref != 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the APK
+        uses: actions/download-artifact@v8
+        with:
+          name: LiAnalysis.apk
+          path: package
+
+      - name: Make the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: build-${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          cd package
+          sha256sum LiAnalysis.apk > SHA256SUMS.txt
+          echo "### LiAnalysis $TAG" > notes.md
+          echo "" >> notes.md
+          echo "Приложение для Android: разбор партий, Stockfish 11 и Agrofish." >> notes.md
+          echo "" >> notes.md
+          echo "Установка: скачайте LiAnalysis.apk, разрешите установку из этого" >> notes.md
+          echo "источника в настройках телефона и откройте файл." >> notes.md
+          gh release create "$TAG" LiAnalysis.apk SHA256SUMS.txt --title "LiAnalysis $TAG" \
+            --notes-file notes.md --target "$GITHUB_SHA" || \
+            gh release upload "$TAG" LiAnalysis.apk SHA256SUMS.txt --clobber
+          echo "Release: $TAG" >> "$GITHUB_STEP_SUMMARY"
